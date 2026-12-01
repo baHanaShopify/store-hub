@@ -79,6 +79,7 @@ svg.i{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-widt
 .side-foot{border-top:1px solid var(--line);padding-top:12px;margin-top:8px;display:flex;flex-direction:column;gap:6px}
 .side-foot .btn{justify-content:flex-start;background:transparent;border-color:transparent;color:var(--ink-2);font-weight:500}
 .side-foot .btn:hover{background:#f0f0ed}
+.sdot{width:8px;height:8px;border-radius:50%;flex:none;margin:0 5px 0 4px;background:#c4c5c8}.sdot.on{background:#22a06b}.sdot.busy{background:#e2a03f}.sdot.err{background:var(--bad)}
 .role{font-size:11.5px;color:var(--muted);padding:0 12px 2px}
 #main{flex:1;overflow:auto;display:flex;flex-direction:column}
 .topbar{position:sticky;top:0;z-index:20;display:flex;align-items:center;justify-content:flex-end;gap:10px;padding:12px 32px;background:rgba(245,245,243,.85);backdrop-filter:saturate(1.4) blur(10px);-webkit-backdrop-filter:saturate(1.4) blur(10px)}
@@ -152,7 +153,7 @@ ul.rules li:before{content:"";flex:none;width:6px;height:6px;border-radius:50%;b
 .copy{border:0;background:none;color:#a1a2a5;padding:3px 6px;border-radius:7px;font-size:12px;vertical-align:middle}
 .copy:hover{background:var(--accent-soft);color:var(--accent)}
 .mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px}
-.days{font-weight:600;font-variant-numeric:tabular-nums;color:var(--ink-2)}
+.days{font-weight:600;font-variant-numeric:tabular-nums;color:var(--ink-2);white-space:nowrap}
 .days.soon{color:var(--bad)} .days.mid{color:var(--warn)}
 .calc{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start}
 .field{display:flex;flex-direction:column;gap:6px}
@@ -244,7 +245,7 @@ ul.rules li:before{content:"";flex:none;width:6px;height:6px;border-radius:50%;b
   #nav{flex-direction:row;overflow-x:auto}
   #nav button{width:auto;white-space:nowrap} .ngroup{display:none}
   .side-foot{border:0;padding:0;margin:0;flex-direction:row}
-  .side-foot .role,.side-foot #btnExport,.side-foot #btnInstall{display:none}
+  .side-foot .role,.side-foot #btnExport,.side-foot #btnInstall,.side-foot #btnSync{display:none}
   #btnLock{font-size:0;gap:0} 
   .topbar{padding:10px 14px} .npanel{right:10px;left:10px;width:auto}
   .wrap{padding:4px 14px 50px}
@@ -278,6 +279,7 @@ ul.rules li:before{content:"";flex:none;width:6px;height:6px;border-radius:50%;b
     <div class="side-foot">
       <div class="role" id="roleLbl"></div>
       <button class="btn sm hidden" id="btnInstall"><svg class="i" viewBox="0 0 24 24"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg><span>Установить приложение</span></button>
+      <button class="btn sm hidden" id="btnSync"></button>
       <button class="btn sm hidden" id="btnExport"><svg class="i" viewBox="0 0 24 24"><path d="M12 21V9m0 0-4 4m4-4 4 4M4 7V5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v2"/></svg><span>Выгрузить изменения</span></button>
       <button class="btn sm" id="btnLock"></button>
     </div>
@@ -360,7 +362,7 @@ async function enter(payload){
   $('#lock').classList.add('hidden'); $('#app').classList.remove('hidden');
   $('#roleLbl').textContent = (ROLE==='admin' ? 'Доступ: полный' : 'Доступ: сотрудник') + (REMEMBERED?' · запомнено':'');
   $('#btnLock').innerHTML = ic('out')+'<span>Выйти</span>';
-  startClock(); refreshReminders();
+  startClock(); refreshReminders(); setSync(); $('#btnSync').onclick = syncDialog;
   buildNav(); go(LS.get('hub.tab')||'today'); armIdle();
 }
 
@@ -400,12 +402,12 @@ async function loadLocalEdits(){
   try{
     const box = JSON.parse(raw);
     if (box.base !== VAULT.admin.updated && box.base < VAULT.admin.updated){ /* опубликованы новые данные — локальные устарели */ LS.del('hub.edits'); return; }
-    const ed = await open(await aes(KEYS.adminKey,['decrypt']), box);
-    if(ed.events){ S.events = ed.events; delete ed.events; } Object.assign(A, ed); DIRTY = true;
+    const ed = await open(await aes(KEYS.adminKey,['decrypt']), box); localEditsCache = JSON.parse(JSON.stringify(ed));
+    if(ed.events){ S.events = ed.events; delete ed.events; } Object.assign(A, ed); DIRTY = !ghToken();
   }catch(e){ LS.del('hub.edits'); }
 }
 async function saveLocalEdits(){
-  const box = await seal(await aes(KEYS.adminKey,['encrypt']), {vault:A.vault, launch:A.launch, events:A.events});
+  const box = await seal(await aes(KEYS.adminKey,['encrypt']), {vault:A.vault, launch:A.launch, events:S.events, finance:A.finance});
   box.base = VAULT.admin.updated; LS.set('hub.edits', JSON.stringify(box)); DIRTY = true; $('#btnExport').classList.remove('hidden');
 }
 $('#btnExport').onclick = async () => {
@@ -417,6 +419,114 @@ $('#btnExport').onclick = async () => {
   setTimeout(()=>URL.revokeObjectURL(a.href), 2000);
   modal('Изменения выгружены', `<p class="small">Скачан файл <b>vault.json</b>. Он зашифрован: без мастер-кода его не прочитать.</p><p class="small">Чтобы правки появились у всех, отправьте этот файл Claude — он опубликует обновление. До этого правки видны только на этом устройстве.</p>`, [['Понятно', true]]);
 };
+
+/* ===== Общая синхронизация: изменения сразу публикуются для всех через GitHub ===== */
+const REPO = 'baHanaShopify/store-hub';
+const b64u = str => { const u=te.encode(str); let s=''; for(let i=0;i<u.length;i+=0x8000) s+=String.fromCharCode.apply(null, u.subarray(i,i+0x8000)); return btoa(s); };
+const ghToken = () => A && A.settings && A.settings.ghToken;
+async function ghReq(token, path, opt={}){
+  const r = await fetch(`https://api.github.com/repos/${REPO}/${path}`, {...opt, cache:'no-store', headers:{Authorization:'Bearer '+token, 'X-GitHub-Api-Version':'2022-11-28', ...(opt.headers||{})}});
+  if(!r.ok){ const e=new Error('GitHub '+r.status); e.status=r.status; throw e; } return r;
+}
+async function ghGetVault(token){
+  const meta = await (await ghReq(token, 'contents/vault.json')).json();
+  const v = await (await ghReq(token, 'contents/vault.json', {headers:{Accept:'application/vnd.github.raw+json'}})).json();
+  return {sha: meta.sha, v};
+}
+async function sealAll(v, s, a){
+  const now = new Date().toISOString(), out = JSON.parse(JSON.stringify(v));
+  out.updated = now; out.staff = await seal(await aes(KEYS.staffKey,['encrypt']), s); out.admin = {updated: now, ...(await seal(await aes(KEYS.adminKey,['encrypt']), a))};
+  return out;
+}
+let SYNCING = false;
+async function mutate(fn, msg='Store Hub: изменения'){
+  const token = ghToken();
+  if(!token){ fn(S, A); await saveLocalEdits(); return 'local'; }
+  SYNCING = true; setSync('busy');
+  try{
+    for(let attempt=0; attempt<3; attempt++){
+      const {sha, v} = await ghGetVault(token);
+      const s2 = await open(await aes(KEYS.staffKey,['decrypt']), v.staff), a2 = await open(await aes(KEYS.adminKey,['decrypt']), v.admin);
+      fn(s2, a2);
+      const nv = await sealAll(v, s2, a2);
+      try{
+        await ghReq(token, 'contents/vault.json', {method:'PUT', headers:{'Content-Type':'application/json'}, body: JSON.stringify({message:msg, content:b64u(JSON.stringify(nv)), sha})});
+        VAULT = nv; S = s2; A = a2; LS.set('hub.vault', JSON.stringify(nv)); LS.del('hub.edits'); DIRTY=false; $('#btnExport').classList.add('hidden');
+        setSync('ok'); return 'synced';
+      }catch(e){ if(e.status!==409 && e.status!==422) throw e; }
+    }
+    throw new Error('conflict');
+  }catch(e){
+    fn(S, A); await saveLocalEdits(); setSync('err'); toast('Не удалось сохранить для всех — сохранено на этом устройстве'); return 'local';
+  }finally{ SYNCING=false; }
+}
+function setSync(st){
+  const b=$('#btnSync'); if(!b) return;
+  const on=!!ghToken();
+  b.classList.toggle('hidden', ROLE!=='admin');
+  b.innerHTML = `<span class="sdot ${st==='err'?'err':on?(st==='busy'?'busy':'on'):'off'}"></span><span>${!on?'Синхронизация выкл.':st==='busy'?'Сохраняю…':st==='err'?'Ошибка синхронизации':'Синхронизировано'}</span>`;
+}
+function syncDialog(){
+  const on=!!ghToken();
+  if(on) return modal('Синхронизация включена', `<p class="small">Все изменения (оплаты, расходы, события, пароли, чек-лист) сразу сохраняются для всех: у Ханы и у тебя они появятся в течение пары минут.</p>`,
+    [['Отключить', async()=>{ if(!confirm('Отключить синхронизацию? Изменения снова будут сохраняться только на этом устройстве.')) return false; await mutate((s,a)=>{ a.settings={...(a.settings||{}), ghToken:''}; }, 'Store Hub: отключение синхронизации'); setSync(); }], ['Закрыть', true, 'primary']]);
+  modal('Включить синхронизацию', `<p class="small">Один раз нужен ключ доступа GitHub — тогда всё, что вы отмечаете в приложении, сразу видно у всех.</p>
+    <ol class="small" style="margin:0;padding-left:18px;display:flex;flex-direction:column;gap:5px">
+    <li>Открой <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">создание ключа на GitHub</a> (аккаунт baHanaShopify).</li>
+    <li>Token name: <b>Store Hub</b>, Expiration: <b>No expiration</b> (или 1 год).</li>
+    <li>Repository access: <b>Only select repositories</b> → <b>store-hub</b>.</li>
+    <li>Permissions → Repository permissions → <b>Contents: Read and write</b>.</li>
+    <li>Generate token, скопируй и вставь сюда.</li></ol>
+    <div class="field"><label>Ключ GitHub</label><input id="ghTok" type="password" placeholder="github_pat_…" autocomplete="off"></div>
+    <div class="small muted">Ключ хранится зашифрованным мастер-кодом и автоматически появится у Ханы.</div>`,
+    [['Отмена', true], ['Подключить', async()=>{
+      const t=$('#ghTok').value.trim(); if(!t){ toast('Вставьте ключ'); return false; }
+      try{ await ghGetVault(t); }catch(e){ toast('Ключ не подошёл: проверьте доступ к store-hub и Contents: Read and write'); return false; }
+      A.settings={...(A.settings||{}), ghToken:t};
+      const r = await mutate((s,a)=>{ a.settings={...(a.settings||{}), ghToken:t}; const ed=localEditsCache; if(ed){ if(ed.vault) a.vault=ed.vault; if(ed.launch) a.launch=ed.launch; if(ed.events) s.events=ed.events; } }, 'Store Hub: включена синхронизация');
+      if(r==='synced'){ toast('Синхронизация включена'); go(CUR); } else return false;
+    }, 'primary']]);
+}
+let localEditsCache = null;
+
+/* ===== Оплаты и расходы ===== */
+const CUR_LIST = ['$','₽','£','€','HK$'];
+const payKey = p => [p.service, p.what, ymd(p.date)].join('|');
+const isPaid = p => !!(A && A.finance.paid && A.finance.paid[payKey(p)]);
+async function fileToImg(f){
+  const bmp = await createImageBitmap(f); const k = Math.min(1, 1100/Math.max(bmp.width,bmp.height));
+  const c=document.createElement('canvas'); c.width=Math.round(bmp.width*k); c.height=Math.round(bmp.height*k); c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);
+  return c.toDataURL('image/jpeg', .72);
+}
+function expenseDialog(p){ // p — платёж из календаря (или null для своего расхода)
+  const today = ymd(today0());
+  modal(p ? 'Отметить оплату' : 'Новый расход', `
+    ${p?`<div class="note" style="margin:0"><b>${esc(p.service)}</b> · ${esc(p.what)}<br><span class="muted">Списание ${fmtDay(p.date)} · ${esc(p.method)}</span></div>`:`<div class="field"><label>Сервис / кому</label><input id="x_srv" placeholder="Например: Unu.im"></div>`}
+    <div class="grid g2"><div class="field"><label>Дата оплаты</label><input id="x_date" type="date" value="${today}"></div>
+    <div class="field"><label>Сумма</label><div style="display:flex;gap:6px"><input id="x_sum" type="number" step="0.01" min="0" value="${p?p.sum.toFixed(2):''}" style="flex:1;min-width:0"><select id="x_cur" style="width:84px">${CUR_LIST.map(c=>`<option>${c}</option>`).join('')}</select></div></div></div>
+    <div class="field hidden" id="x_usdw"><label>Примерно в $ (для итогов)</label><input id="x_usd" type="number" step="0.01" min="0" placeholder="Можно оставить пустым"></div>
+    <div class="field"><label>На что и куда${p?' (необязательно)':''}</label><input id="x_note" placeholder="${p?'Например: пополнила карту через армянский банк':'Например: 300 подписчиков в Instagram Oakweft'}"></div>
+    <div class="field"><label>Скриншот (необязательно)</label><input id="x_img" type="file" accept="image/*"><img id="x_prev" class="hidden" style="max-height:140px;border-radius:10px;border:1px solid var(--line);object-fit:contain;align-self:flex-start"></div>`,
+    [['Отмена', true], [p?'Готово, оплачено':'Добавить расход', async()=>{
+      const sum=parseFloat($('#x_sum').value), cur=$('#x_cur').value, usd = cur==='$' ? sum : parseFloat($('#x_usd').value);
+      const srv = p ? p.service : $('#x_srv').value.trim(), note=$('#x_note').value.trim(), date=$('#x_date').value;
+      if(!(sum>0) || !srv || !date){ toast(p?'Укажите сумму и дату':'Укажите сервис, сумму и дату'); return false; }
+      const f=$('#x_img').files[0]; const img = f ? await fileToImg(f) : '';
+      const what = p ? p.what : (note || 'Расход');
+      const meta = {cur, orig:sum, img, note, key: p?payKey(p):''};
+      const row = [date, srv, p ? (what + (note?' · '+note:'')) : what, isFinite(usd)?+usd.toFixed(2):0, meta];
+      const r = await mutate((s,a)=>{ a.finance.expenses.push(row); if(p){ a.finance.paid=a.finance.paid||{}; a.finance.paid[payKey(p)]={at:date, sum, cur}; } }, p?`Оплата: ${srv}`:`Расход: ${srv}`);
+      toast(r==='synced' ? (p?'Отмечено как оплачено — видно у всех':'Расход добавлен — виден у всех') : 'Сохранено на этом устройстве');
+      go(CUR); refreshReminders();
+    }, 'primary']]);
+  const cs=$('#x_cur'); cs.onchange=()=>$('#x_usdw').classList.toggle('hidden', cs.value==='$');
+  $('#x_img').onchange=async e=>{ const f=e.target.files[0]; if(!f) return; const pv=$('#x_prev'); pv.src=URL.createObjectURL(f); pv.classList.remove('hidden'); };
+}
+function showImg(src){ modal('Скриншот', `<img src="${src}" style="width:100%;border-radius:10px;border:1px solid var(--line)">`, [['Закрыть', true, 'primary']]); }
+document.addEventListener('click', e=>{
+  const d=e.target.closest('[data-done]'); if(d && A){ e.stopPropagation(); const p=payments().find(x=>payKey(x)===d.dataset.done); if(p){ $('#npanel').classList.add('hidden'); expenseDialog(p); } return; }
+  const im=e.target.closest('[data-img]'); if(im && A){ const ex=A.finance.expenses[+im.dataset.img]; if(ex && ex[4] && ex[4].img) showImg(ex[4].img); }
+});
 
 /* =================== Навигация =================== */
 const IC = {
@@ -532,7 +642,7 @@ function reminders(){
   const nc=nextCall();
   if(nc && nc.i===0) out.push({key:'call-'+ymd(t), kind:'call', title: nc.live?'Созвон идёт сейчас':'Сегодня созвон в 13:00 МСК', sub:'До 15:00 МСК', notifyAt: 12*60+45});
   else if(nc && nc.i===1) out.push({key:'callT-'+ymd(t), kind:'call', title:'Завтра созвон в 13:00 МСК', sub:fmtDay(nc.date), notifyAt: 10*60});
-  if(A) payments().forEach(p=>{ const rd=prevWorkday(p.date); if(t>=rd && p.days<=4) out.push({key:'pay-'+p.service+'-'+ymd(p.date), kind:'pay', title:`Положить ${money(p.sum)} — ${p.service}`, sub:`Списание ${p.days===0?'сегодня':p.days===1?'завтра':fmtDay(p.date)} · ${p.method}`, notifyAt: 9*60}); });
+  if(A) payments().forEach(p=>{ const rd=prevWorkday(p.date); if(t>=rd && p.days<=4 && !isPaid(p)) out.push({key:'pay-'+payKey(p), done:payKey(p), kind:'pay', title:`Положить ${money(p.sum)} — ${p.service}`, sub:`Списание ${p.days===0?'сегодня':p.days===1?'завтра':fmtDay(p.date)} · ${p.method}`, notifyAt: 9*60}); });
   eventsIn(t, addDays(t,1)).filter(e=>e.kind==='own').forEach(e=>{ const tod=ymd(e.date)===ymd(t); out.push({key:'ev-'+e.idx+'-'+ymd(e.date), kind:'own', title:(tod?'Сегодня':'Завтра')+': '+e.title, sub:[e.time&&e.time+' МСК', e.sub].filter(Boolean).join(' · '), notifyAt: tod && e.time ? (+e.time.slice(0,2))*60+(+e.time.slice(3,5))-30 : 9*60}); });
   return out;
 }
@@ -556,7 +666,7 @@ function refreshReminders(){
 function drawPanel(){
   const list=reminders(), perm = window.Notification ? Notification.permission : 'unsupported';
   $('#npanel').innerHTML = `<h4>Напоминания <button class="btn sm ghost" onclick="go('cal');document.getElementById('npanel').classList.add('hidden')">Календарь</button></h4>` +
-    (list.length ? list.map(r=>`<div class="nitem"><div class="ic" style="background:${KIND[r.kind][2]};color:${KIND[r.kind][1]}">${ic(KIND[r.kind][3])}</div><div><b>${esc(r.title)}</b><span>${esc(r.sub)}</span></div></div>`).join('') : `<div class="empty">Ничего срочного</div>`) +
+    (list.length ? list.map(r=>`<div class="nitem"><div class="ic" style="background:${KIND[r.kind][2]};color:${KIND[r.kind][1]}">${ic(KIND[r.kind][3])}</div><div style="flex:1"><b>${esc(r.title)}</b><span>${esc(r.sub)}</span></div>${r.done?`<button class="btn sm primary" data-done="${esc(r.done)}">Готово</button>`:''}</div>`).join('') : `<div class="empty">Ничего срочного</div>`) +
     (perm==='default' ? `<div style="padding:8px 10px 6px"><button class="btn primary sm" id="nperm" style="width:100%">${ic('bellon')} Включить уведомления на этом устройстве</button></div>` :
      perm==='granted' ? `<div class="small muted" style="padding:6px 10px 8px">Уведомления включены: придут, пока приложение открыто (можно свернуть).</div>` :
      perm==='denied' ? `<div class="small muted" style="padding:6px 10px 8px">Уведомления запрещены в настройках браузера для этого сайта.</div>` : '');
@@ -583,8 +693,8 @@ VIEWS.today = () => {
     const ev = eventsIn(t, addDays(t,6)).filter(e=>e.kind!=='call');
     h += `<div class="fcard"><div class="lbl">${ic('cal')} На этой неделе</div><div class="big">${ev.length?esc(ev[0].title):'Без особых событий'}</div><div class="sub">${ev.length?fmtDay(ev[0].date):'Только созвоны вт и пт'}</div></div>`;
   }
-  const att = [...reminders().filter(r=>r.kind!=='call').map(r=>[KIND[r.kind][1], r.title]), ...S.stores.flatMap(s=>s.status.filter(x=>x[0]==='warn'||x[0]==='bad').map(x=>['var(--warn)', `${s.name}: ${x[1]}`]))];
-  h += `<div class="fcard"><div class="lbl">${ic('alert')} Требует внимания</div>${att.length?`<div class="alist">${att.slice(0,4).map(a=>`<div class="aitem"><i style="background:${a[0]}"></i><span>${esc(a[1])}</span></div>`).join('')}</div>`:`<div class="big" style="font-size:18px">Всё спокойно</div><div class="sub">Срочных задач нет</div>`}</div></div>`;
+  const att = [...reminders().filter(r=>r.kind!=='call').map(r=>[KIND[r.kind][1], r.title, r.done]), ...S.stores.flatMap(s=>s.status.filter(x=>x[0]==='warn'||x[0]==='bad').map(x=>['var(--warn)', `${s.name}: ${x[1]}`]))];
+  h += `<div class="fcard"><div class="lbl">${ic('alert')} Требует внимания</div>${att.length?`<div class="alist">${att.slice(0,4).map(a=>`<div class="aitem"><i style="background:${a[0]}"></i><span style="flex:1">${esc(a[1])}</span>${a[2]?`<button class="btn sm primary" data-done="${esc(a[2])}">Готово</button>`:''}</div>`).join('')}</div>`:`<div class="big" style="font-size:18px">Всё спокойно</div><div class="sub">Срочных задач нет</div>`}</div></div>`;
 
   const week = eventsIn(t, addDays(t,6));
   h += `<div class="grid g2" style="margin-top:14px"><div class="card"><h3>Ближайшие 7 дней <a class="small" href="#" onclick="go('cal');return false">Открыть календарь →</a></h3><div class="agenda">${week.slice(0,6).map(agItem).join('') || '<div class="empty">Событий нет</div>'}</div></div>`;
@@ -627,10 +737,10 @@ bind.cal = () => {
   bindDel();
 };
 function bindDel(){}
-document.addEventListener('click', async e=>{ const b=e.target.closest('[data-del]'); if(!b || ROLE!=='admin') return; const ev=S.events[+b.dataset.del]; if(!confirm('Удалить событие «'+ev.title+'»?')) return; S.events.splice(+b.dataset.del,1); await saveLocalEdits(); go(CUR); refreshReminders(); });
+document.addEventListener('click', async e=>{ const b=e.target.closest('[data-del]'); if(!b || ROLE!=='admin') return; const ev=S.events[+b.dataset.del]; if(!confirm('Удалить событие «'+ev.title+'»?')) return; await mutate((s)=>{ const j=s.events.findIndex(x=>x.date===ev.date&&x.title===ev.title&&x.time===ev.time); if(j>=0) s.events.splice(j,1); }, 'Событие удалено'); go(CUR); refreshReminders(); });
 function addEvent(date){
   modal('Новое событие', `<div class="grid g2"><div class="field"><label>Дата</label><input id="e_date" type="date" value="${date}"></div><div class="field"><label>Время (МСК, необязательно)</label><input id="e_time" type="time"></div></div><div class="field"><label>Название</label><input id="e_title" placeholder="Например: дедлайн по GMC lonrae"></div><div class="field"><label>Заметка</label><input id="e_note" placeholder="Необязательно"></div><div class="small muted">За день и в день события придёт напоминание.</div>`,
-    [['Отмена', true], ['Добавить', async()=>{ const e={date:$('#e_date').value, time:$('#e_time').value, title:$('#e_title').value.trim(), note:$('#e_note').value.trim()}; if(!e.date||!e.title){ toast('Укажите дату и название'); return false; } (S.events=S.events||[]).push(e); await saveLocalEdits(); calSel=parseD(e.date); calM=new Date(calSel.getFullYear(), calSel.getMonth(), 1); go('cal'); refreshReminders(); toast('Событие добавлено'); }, 'primary']]);
+    [['Отмена', true], ['Добавить', async()=>{ const e={date:$('#e_date').value, time:$('#e_time').value, title:$('#e_title').value.trim(), note:$('#e_note').value.trim()}; if(!e.date||!e.title){ toast('Укажите дату и название'); return false; } const r = await mutate((s)=>{ (s.events=s.events||[]).push(e); }, 'Событие: '+e.title); calSel=parseD(e.date); calM=new Date(calSel.getFullYear(), calSel.getMonth(), 1); go('cal'); refreshReminders(); toast(r==='synced'?'Событие добавлено — видно у всех':'Событие добавлено на этом устройстве'); }, 'primary']]);
 }
 
 bind.today = () => {
@@ -710,11 +820,11 @@ function editVault(i){
   const f = (k,l,t='text') => `<div class="field"><label>${l}</label><input id="f_${k}" type="${t}" value="${esc(v[k])}" autocomplete="off"></div>`;
   modal(i>=0?'Изменить запись':'Новая запись',
     `<div class="field"><label>Категория</label><input id="f_cat" list="catl" value="${esc(v.cat)}"><datalist id="catl">${cats.map(c=>`<option value="${esc(c)}">`).join('')}</datalist></div>` + f('name','Название') + f('url','Ссылка') + f('login','Логин') + f('password','Пароль','password') + f('note','Заметка'),
-    [ ...(i>=0?[['Удалить', async()=>{ if(!confirm('Удалить запись «'+v.name+'»?')) return false; A.vault.splice(i,1); await saveLocalEdits(); go('vault'); }]]:[]), ['Отмена', true], ['Сохранить', async()=>{
+    [ ...(i>=0?[['Удалить', async()=>{ if(!confirm('Удалить запись «'+v.name+'»?')) return false; await mutate((s,a)=>{ const j=a.vault.findIndex(x=>x.name===v.name&&x.login===v.login); if(j>=0) a.vault.splice(j,1); }, 'Пароли: удалена запись'); go('vault'); }]]:[]), ['Отмена', true], ['Сохранить', async()=>{
       const n = {}; ['cat','name','url','login','password','note'].forEach(k=>n[k]=$('#f_'+k).value.trim());
       if(!n.name){ toast('Укажите название'); return false; }
-      if(i>=0) A.vault[i]=n; else A.vault.push(n);
-      await saveLocalEdits(); go('vault'); toast('Сохранено на этом устройстве');
+      const r = await mutate((s,a)=>{ const j = i>=0 ? a.vault.findIndex(x=>x.name===v.name&&x.login===v.login) : -1; if(j>=0) a.vault[j]=n; else a.vault.push(n); }, 'Пароли: '+n.name);
+      go('vault'); toast(r==='synced'?'Сохранено — видно у всех':'Сохранено на этом устройстве');
     }, 'primary'] ]);
 }
 
@@ -722,15 +832,15 @@ let finTab='pay';
 VIEWS.finance = () => {
   const ps = payments(), exp = A.finance.expenses, total = exp.reduce((s,e)=>s+e[3],0);
   const perMonth = A.finance.payments.reduce((s,p)=>s+p[3]/PER[p[4]][1],0);
-  let h = head('Финансы','Даты продлений сдвигаются автоматически по периоду', `<a class="btn" href="https://claude.ai/artifact/7qTUzFdBVUVUK4S8d4nLuP" target="_blank" rel="noopener">Исходная таблица ↗</a>`);
+  let h = head('Финансы','Даты продлений сдвигаются автоматически по периоду', `<button class="btn primary" id="expAdd">${ic('plus')} Добавить расход</button>`);
   h += `<div class="grid g3"><div class="card stat"><span>К оплате за 30 дней</span><b>${money(ps.filter(p=>p.days<=30).reduce((s,p)=>s+p.sum,0))}</b><span>${ps.filter(p=>p.days<=30).length} платежей</span></div><div class="card stat"><span>Регулярно в месяц ≈</span><b>${money(perMonth)}</b><span>${A.finance.payments.length} подписок</span></div><div class="card stat"><span>Всего потрачено</span><b>${money(total)}</b><span>${exp.length} записей</span></div></div>`;
   h += `<div class="tabs" id="finT" style="margin-top:18px">${[['pay','Платежи'],['exp','Расходы'],['ads','Реклама']].map(t=>`<button data-f="${t[0]}" class="${finTab===t[0]?'on':''}">${t[1]}</button>`).join('')}</div>`;
-  if(finTab==='pay') h += `<div class="tbl"><table><tr><th>Дата</th><th>Осталось</th><th>Сервис</th><th>За что</th><th class="num">Сумма</th><th>Период</th><th>Оплата</th></tr>${ps.map(p=>`<tr><td>${fmtD(p.date)}${p.rolled?`<div class="small muted">сдвинуто, сверить списание</div>`:''}</td><td class="days ${daysCls(p.days)}">${daysTxt(p.days)}</td><td><b>${esc(p.service)}</b></td><td>${esc(p.what)}${p.note?`<div class="small muted">${esc(p.note)}</div>`:''}</td><td class="num">${money(p.sum)}</td><td class="small">${PER[p.per][0]}</td><td class="small">${esc(p.method)}</td></tr>`).join('')}</table></div>`;
-  if(finTab==='exp') h += `<div class="tbl"><table><tr><th>Дата</th><th>Сервис</th><th>За что</th><th class="num">Сумма</th></tr>${[...exp].sort((a,b)=>b[0].localeCompare(a[0])).map(e=>`<tr><td>${fmtD(new Date(e[0]+'T00:00:00'))}</td><td><b>${esc(e[1])}</b></td><td>${esc(e[2])}</td><td class="num">${money(e[3])}</td></tr>`).join('')}</table></div>`;
+  if(finTab==='pay') h += `<div class="tbl"><table><tr><th>Дата</th><th>Осталось</th><th>Сервис</th><th>За что</th><th class="num">Сумма</th><th>Период</th><th>Оплата</th><th></th></tr>${ps.map(p=>`<tr><td>${fmtD(p.date)}${p.rolled?`<div class="small muted">сдвинуто, сверить списание</div>`:''}</td><td class="days ${daysCls(p.days)}">${daysTxt(p.days)}</td><td><b>${esc(p.service)}</b></td><td>${esc(p.what)}${p.note?`<div class="small muted">${esc(p.note)}</div>`:''}</td><td class="num">${money(p.sum)}</td><td class="small">${PER[p.per][0]}</td><td class="small">${esc(p.method)}</td><td class="num">${isPaid(p)?`<span class="pill ok">Оплачено</span>`:`<button class="btn sm" data-done="${esc(payKey(p))}">Готово</button>`}</td></tr>`).join('')}</table></div>`;
+  if(finTab==='exp') h += `<div class="tbl"><table><tr><th>Дата</th><th>Сервис</th><th>За что</th><th class="num">Сумма</th><th></th></tr>${exp.map((e,i)=>[e,i]).sort((a,b)=>b[0][0].localeCompare(a[0][0])).map(([e,i])=>{ const m=e[4]||{}; return `<tr><td>${fmtD(new Date(e[0]+'T00:00:00'))}</td><td><b>${esc(e[1])}</b></td><td>${esc(e[2])}</td><td class="num">${m.cur&&m.cur!=='$'?`${m.orig} ${esc(m.cur)}${e[3]?`<div class="small muted">≈ ${money(e[3])}</div>`:''}`:money(e[3])}</td><td class="num">${m.img?`<button class="btn sm" data-img="${i}">Скриншот</button>`:''}</td></tr>`; }).join('')}</table></div>`;
   if(finTab==='ads') h += `<div class="tbl"><table><tr><th>Дата</th><th>Площадка</th><th>Магазин</th><th class="num">Сумма</th><th>Заметка</th></tr>${A.finance.ads.map(a=>`<tr><td>${fmtD(new Date(a[0]+'T00:00:00'))}</td><td>${esc(a[1])}</td><td><b>${esc(a[2])}</b></td><td class="num">${esc(a[3])}</td><td class="small">${esc(a[4])}</td></tr>`).join('')}</table></div>`;
   return h;
 };
-bind.finance = () => { $('#finT').onclick = e => { const b=e.target.closest('button'); if(b){ finTab=b.dataset.f; go('finance'); } }; };
+bind.finance = () => { $('#expAdd').onclick = () => expenseDialog(null); $('#finT').onclick = e => { const b=e.target.closest('button'); if(b){ finTab=b.dataset.f; go('finance'); } }; };
 
 VIEWS.company = () => head('Данные компании','Для форм Google, Shopify, Airwallex. Адрес уже разбит на поля') +
   `<div class="card"><dl class="kv">${A.company.map(c=>`<dt>${esc(c[0])}</dt><dd class="mono">${esc(c[1])}</dd><span>${copyBtn(c[1])}</span>`).join('')}</dl>
@@ -810,7 +920,7 @@ VIEWS.launch = () => {
   ${L.steps.map((s,i)=>`<tr><td class="muted">${i+1}</td><td>${esc(s)}</td>${keys.map(k=>{const v=L.state[k][i];return `<td style="text-align:center"><button class="chk ${v===1?'d1':v?'d05':''}" data-k="${k}" data-i="${i}" title="${v===1?'Готово':v?'В процессе':'Не начато'}">${v===1?'✓':v?'…':''}</button></td>`}).join('')}</tr>`).join('')}</table></div>
   `;
 };
-bind.launch = () => { $('#view').onclick = async e => { const b=e.target.closest('.chk'); if(!b) return; const a=A.launch.state[b.dataset.k], i=+b.dataset.i; a[i] = a[i]===0?0.5:a[i]===0.5?1:0; await saveLocalEdits(); go('launch'); }; };
+bind.launch = () => { $('#view').onclick = async e => { const b=e.target.closest('.chk'); if(!b) return; const k=b.dataset.k, i=+b.dataset.i, cur=A.launch.state[k][i], nv = cur===0?0.5:cur===0.5?1:0; A.launch.state[k][i]=nv; go('launch'); await mutate((s,a)=>{ a.launch.state[k][i]=nv; }, 'Чек-лист запуска'); go('launch'); }; };
 
 /* =================== Модальное окно =================== */
 function modal(title, body, acts){
