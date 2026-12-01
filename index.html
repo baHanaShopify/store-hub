@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Store Hub</title>
+<meta name="theme-color" content="#1f3b34">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex, nofollow">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Store Hub">
+<style>
+:root{
+  --bg:#f6f5f2; --panel:#fff; --side:#1f3b34; --side-2:#2a4a42; --ink:#1d1d1b; --muted:#6b6a66; --line:#e6e3dd;
+  --accent:#2f6b5a; --accent-soft:#e7f0ec; --ok:#2f7d4f; --ok-bg:#e6f3ea; --warn:#a2611a; --warn-bg:#fbf0e1;
+  --bad:#a33a2c; --bad-bg:#f8e6e3; --info:#3b5c9a; --info-bg:#e8eef8; --prog:#7a5aa6; --prog-bg:#f0eaf7;
+  --r:10px; --font:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,"Helvetica Neue",Arial,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font:14px/1.45 var(--font);color:var(--ink);background:var(--bg);-webkit-font-smoothing:antialiased}
+a{color:var(--accent);text-decoration:none}
+a:hover{text-decoration:underline}
+button{font:inherit;cursor:pointer}
+input,select{font:inherit}
+.hidden{display:none!important}
+
+/* ---------- Экран входа ---------- */
+#lock{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:linear-gradient(160deg,#1f3b34,#14281f);padding:24px}
+.lock-card{width:100%;max-width:360px;background:#fff;border-radius:16px;padding:32px 28px;box-shadow:0 20px 60px rgba(0,0,0,.35);text-align:center}
+.logo{width:56px;height:56px;border-radius:14px;background:var(--side);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:20px;margin:0 auto 14px;letter-spacing:.5px}
+.lock-card h1{font-size:20px;margin:0 0 4px}
+.lock-card p{color:var(--muted);margin:0 0 20px}
+.code-in{width:100%;padding:12px 14px;border:1px solid var(--line);border-radius:10px;font-size:16px;text-align:center;letter-spacing:2px;outline:none}
+.code-in:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:8px;padding:7px 12px;font-size:13px;white-space:nowrap}
+.btn:hover{border-color:#cfcac1;background:#fbfaf8}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.primary:hover{background:#265a4b}
+.btn.block{width:100%;padding:12px;font-size:15px;margin-top:12px;border-radius:10px}
+.btn.sm{padding:4px 9px;font-size:12px}
+.lock-err{color:var(--bad);margin-top:10px;font-size:13px}
+.lock-err:empty{display:none}
+
+/* ---------- Каркас ---------- */
+#app{display:flex;height:100%}
+#side{width:232px;flex:none;background:var(--side);color:#dfe8e4;display:flex;flex-direction:column;padding:18px 12px}
+.brand{display:flex;align-items:center;gap:10px;padding:0 8px 16px}
+.brand .logo{width:34px;height:34px;font-size:13px;border-radius:9px;margin:0;background:#fff;color:var(--side)}
+.brand b{display:block;color:#fff;font-size:14px}
+.brand span{font-size:11.5px;opacity:.7}
+#nav{flex:1;overflow:auto;display:flex;flex-direction:column;gap:2px}
+#nav button{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:none;border:0;color:inherit;padding:8px 10px;border-radius:8px;font-size:13.5px}
+#nav button:hover{background:var(--side-2)}
+#nav button.on{background:#fff;color:var(--side);font-weight:600}
+#nav .ico{width:18px;text-align:center;opacity:.9}
+.side-foot{border-top:1px solid rgba(255,255,255,.12);padding-top:12px;display:flex;flex-direction:column;gap:6px}
+.side-foot .btn{background:transparent;color:#dfe8e4;border-color:rgba(255,255,255,.2);justify-content:flex-start}
+.side-foot .btn:hover{background:var(--side-2)}
+.role{font-size:11.5px;opacity:.75;padding:0 4px}
+#main{flex:1;overflow:auto}
+.wrap{max-width:1080px;margin:0 auto;padding:26px 30px 60px}
+.head{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:18px}
+.head h2{font-size:22px;margin:0}
+.head p{margin:4px 0 0;color:var(--muted)}
+.search{position:relative}
+.search input{width:260px;padding:8px 12px 8px 32px;border:1px solid var(--line);border-radius:8px;background:#fff;outline:none}
+.search input:focus{border-color:var(--accent)}
+.search:before{content:"⌕";position:absolute;left:11px;top:6px;color:var(--muted);font-size:15px}
+
+/* ---------- Блоки ---------- */
+.grid{display:grid;gap:14px}
+.g2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:16px 18px}
+.card h3{font-size:15px;margin:0 0 10px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.card h3 small{font-weight:400;color:var(--muted);font-size:12px}
+.sec{margin:22px 0 10px;font-size:12px;letter-spacing:.6px;text-transform:uppercase;color:var(--muted);font-weight:600}
+.sec:first-child{margin-top:0}
+.pill{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;padding:2px 9px;border-radius:99px;font-weight:500;white-space:nowrap}
+.pill:before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.pill.ok{background:var(--ok-bg);color:var(--ok)} .pill.warn{background:var(--warn-bg);color:var(--warn)}
+.pill.bad{background:var(--bad-bg);color:var(--bad)} .pill.info{background:var(--info-bg);color:var(--info)}
+.pill.progress{background:var(--prog-bg);color:var(--prog)} .pill.todo{background:#efeeea;color:var(--muted)}
+.pills{display:flex;flex-wrap:wrap;gap:6px}
+.kv{display:grid;grid-template-columns:auto 1fr auto;gap:6px 12px;align-items:center;font-size:13px}
+.kv dt{color:var(--muted)} .kv dd{margin:0;word-break:break-word}
+.store-card .top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:10px}
+.store-card .nm{font-size:17px;font-weight:700} .store-card .tg{color:var(--muted);font-size:12.5px}
+.btnrow{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.note{background:#faf8f4;border:1px solid var(--line);border-radius:8px;padding:9px 11px;font-size:12.5px;color:#4b4a46;margin-top:12px}
+.links{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.lk{display:flex;flex-direction:column;gap:2px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink);transition:border-color .15s,box-shadow .15s}
+.lk:hover{text-decoration:none;border-color:var(--accent);box-shadow:0 2px 10px rgba(47,107,90,.08)}
+.lk b{font-size:13.5px;font-weight:600;display:flex;justify-content:space-between;gap:6px}
+.lk b:after{content:"↗";color:var(--muted);font-weight:400}
+.lk span{font-size:12px;color:var(--muted)}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{text-align:left;font-weight:600;color:var(--muted);font-size:12px;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:9px 10px;border-bottom:1px solid #f0eee9;vertical-align:top}
+tr:last-child td{border-bottom:0}
+td.num,th.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.tbl{background:#fff;border:1px solid var(--line);border-radius:var(--r);overflow:auto}
+.muted{color:var(--muted)} .small{font-size:12px}
+.stat{display:flex;flex-direction:column;gap:2px}
+.stat b{font-size:22px;font-variant-numeric:tabular-nums}
+.stat span{color:var(--muted);font-size:12.5px}
+ul.rules{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:8px}
+ul.rules li{display:flex;gap:10px;font-size:13.5px}
+ul.rules li:before{content:"";flex:none;width:6px;height:6px;border-radius:50%;background:var(--accent);margin-top:7px}
+.rule-t{display:grid;grid-template-columns:120px 1fr;gap:8px 16px;font-size:13.5px}
+.rule-t dt{font-weight:600}
+.rule-t dd{margin:0}
+.copy{border:0;background:none;color:var(--muted);padding:2px 6px;border-radius:6px;font-size:12px}
+.copy:hover{background:var(--accent-soft);color:var(--accent)}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px}
+.days{font-weight:600;font-variant-numeric:tabular-nums}
+.days.soon{color:var(--bad)} .days.mid{color:var(--warn)}
+.calc{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start}
+.field{display:flex;flex-direction:column;gap:5px}
+.field label{font-size:12px;color:var(--muted)}
+.field input,.field select,.field textarea{padding:9px 11px;border:1px solid var(--line);border-radius:8px;outline:none;background:#fff;font:inherit}
+.field input:focus,.field textarea:focus{border-color:var(--accent)}
+.res{background:var(--accent-soft);border-radius:10px;padding:14px 16px;display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.res .stat b{font-size:20px}
+.bar{height:6px;background:#eeece7;border-radius:99px;overflow:hidden;margin-top:6px}
+.bar i{display:block;height:100%;background:var(--accent)}
+.chk{display:inline-flex;width:22px;height:22px;border-radius:6px;align-items:center;justify-content:center;border:1px solid var(--line);background:#fff;font-size:12px;color:#fff}
+.chk.d1{background:var(--ok);border-color:var(--ok)} .chk.d05{background:var(--prog-bg);border-color:#cdbfe3;color:var(--prog)}
+.chk:disabled{cursor:default}
+.lesson{display:flex;align-items:center;gap:12px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink)}
+.lesson:hover{border-color:var(--accent);text-decoration:none}
+.lesson .n{width:30px;height:30px;border-radius:8px;background:var(--accent-soft);color:var(--accent);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12.5px;flex:none}
+.pw{display:flex;align-items:center;gap:4px}
+.toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+.toolbar .field{flex-direction:row;align-items:center}
+.tabs{display:flex;gap:4px;background:#ecebe6;border-radius:9px;padding:3px;width:max-content;margin-bottom:12px}
+.tabs button{border:0;background:none;padding:6px 12px;border-radius:7px;font-size:13px;color:var(--muted)}
+.tabs button.on{background:#fff;color:var(--ink);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.06)}
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#1d1d1b;color:#fff;padding:9px 16px;border-radius:9px;font-size:13px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:50}
+#toast.on{opacity:1}
+.modal-bg{position:fixed;inset:0;background:rgba(20,30,26,.45);display:flex;align-items:center;justify-content:center;padding:20px;z-index:40}
+.modal{background:#fff;border-radius:14px;width:100%;max-width:460px;padding:22px;display:flex;flex-direction:column;gap:12px}
+.modal h3{margin:0;font-size:17px}
+.modal .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:4px}
+.banner{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--warn-bg);color:#6a4210;border:1px solid #f0d9b5;border-radius:10px;padding:10px 14px;margin-bottom:14px;font-size:13px}
+.empty{color:var(--muted);text-align:center;padding:24px}
+.sr{display:flex;flex-direction:column;gap:6px}
+.sr a{display:flex;justify-content:space-between;gap:10px;padding:9px 12px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink)}
+.sr a span{color:var(--muted);font-size:12px}
+
+@media (max-width:900px){
+  .g3,.links{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-width:720px){
+  #app{flex-direction:column}
+  #side{width:100%;flex-direction:row;align-items:center;padding:10px;gap:8px;overflow:hidden}
+  .brand{padding:0}
+  .brand div{display:none}
+  #nav{flex-direction:row;overflow-x:auto}
+  #nav button{width:auto;white-space:nowrap}
+  #nav .ico{display:none}
+  .side-foot{border:0;padding:0;flex-direction:row}
+  .side-foot .role,.side-foot #btnExport,.side-foot #btnInstall{display:none}
+  #btnLock{font-size:0;padding:6px 9px} #btnLock:before{content:"🔒";font-size:14px}
+  .wrap{padding:18px 14px 50px}
+  .head{flex-direction:column;align-items:stretch}
+  .search input{width:100%}
+  .g2,.g3,.links,.calc{grid-template-columns:1fr}
+  .res{grid-template-columns:1fr 1fr}
+  .rule-t{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+
+<div id="lock">
+  <form class="lock-card" id="lockForm" autocomplete="off">
+    <div class="logo">SH</div>
+    <h1>Store Hub</h1>
+    <p>Brisenne · Oakweft · lonrae</p>
+    <input id="code" class="code-in" type="password" inputmode="text" placeholder="Код доступа" autocomplete="off" autofocus>
+    <button class="btn primary block" id="unlockBtn" type="submit">Войти</button>
+    <div class="lock-err" id="lockErr"></div>
+  </form>
+</div>
+
+<div id="app" class="hidden">
+  <aside id="side">
+    <div class="brand"><div class="logo">SH</div><div><b>Store Hub</b><span>3 магазина</span></div></div>
+    <nav id="nav"></nav>
+    <div class="side-foot">
+      <div class="role" id="roleLbl"></div>
+      <button class="btn sm hidden" id="btnInstall">⤓ Установить приложение</button>
+      <button class="btn sm hidden" id="btnExport">⇪ Выгрузить изменения</button>
+      <button class="btn sm" id="btnLock">🔒 Заблокировать</button>
+    </div>
+  </aside>
+  <main id="main"><div class="wrap" id="view"></div></main>
+</div>
+<div id="toast"></div>
+
+<script>
+'use strict';
+/* =================== Криптография =================== */
+const te = new TextEncoder(), td = new TextDecoder();
+const ub = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+const bu = u => { let s=''; u.forEach(b=>s+=String.fromCharCode(b)); return btoa(s); };
+async function kek(code, salt, iter){
+  const base = await crypto.subtle.importKey('raw', te.encode(code.trim().toLowerCase()), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({name:'PBKDF2', salt, iterations:iter, hash:'SHA-256'}, base, {name:'AES-GCM', length:256}, false, ['decrypt']);
+}
+const aes = (raw, use) => crypto.subtle.importKey('raw', ub(raw), 'AES-GCM', false, use);
+async function open(key, box){ return JSON.parse(td.decode(await crypto.subtle.decrypt({name:'AES-GCM', iv:ub(box.iv)}, key, ub(box.ct)))); }
+async function seal(key, obj){ const iv = crypto.getRandomValues(new Uint8Array(12)); const ct = await crypto.subtle.encrypt({name:'AES-GCM', iv}, key, te.encode(JSON.stringify(obj))); return {iv:bu(iv), ct:bu(new Uint8Array(ct))}; }
+
+/* =================== Состояние =================== */
+let VAULT=null, ROLE=null, S=null, A=null, KEYS=null, CUR='today', DIRTY=false;
+const LS = { get(k){ try{return localStorage.getItem(k)}catch(e){return null} }, set(k,v){ try{localStorage.setItem(k,v)}catch(e){} }, del(k){ try{localStorage.removeItem(k)}catch(e){} } };
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $ = s => document.querySelector(s);
+function toast(t){ const el=$('#toast'); el.textContent=t; el.classList.add('on'); clearTimeout(toast.t); toast.t=setTimeout(()=>el.classList.remove('on'),1800); }
+
+async function loadVault(){
+  try{
+    const r = await fetch('vault.json', {cache:'no-cache'});
+    if(!r.ok) throw 0; const v = await r.json(); LS.set('hub.vault', JSON.stringify(v)); return v;
+  }catch(e){ const c = LS.get('hub.vault'); if(c) return JSON.parse(c); throw new Error('Нет данных: нужен интернет при первом запуске'); }
+}
+
+/* =================== Вход и защита от подбора =================== */
+function lockState(){ try{ return JSON.parse(LS.get('hub.fails')||'{"n":0,"until":0}'); }catch(e){ return {n:0,until:0}; } }
+$('#lockForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const err=$('#lockErr'), code=$('#code').value; err.textContent='';
+  const st = lockState();
+  if (Date.now() < st.until){ err.textContent = `Слишком много попыток. Подождите ${Math.ceil((st.until-Date.now())/1000)} с.`; return; }
+  if(!code.trim()) return;
+  $('#unlockBtn').disabled=true; $('#unlockBtn').textContent='Проверяю…';
+  try{
+    VAULT = VAULT || await loadVault();
+    let payload=null;
+    for(const sl of VAULT.slots){
+      try{ payload = await open(await kek(code, ub(sl.salt), VAULT.iter), sl); break; }catch(_){}
+    }
+    if(!payload){
+      st.n++; if(st.n>=5) st.until = Date.now() + Math.min(30000*2**(st.n-5), 30*60000);
+      LS.set('hub.fails', JSON.stringify(st));
+      err.textContent = st.n>=5 ? 'Неверный код. Вход временно заблокирован.' : 'Неверный код';
+      return;
+    }
+    LS.set('hub.fails','{"n":0,"until":0}');
+    ROLE = payload.role; KEYS = payload;
+    S = await open(await aes(payload.staffKey,['decrypt']), VAULT.staff);
+    if(ROLE==='admin'){
+      A = await open(await aes(payload.adminKey,['decrypt']), VAULT.admin);
+      await loadLocalEdits();
+    }
+    $('#code').value='';
+    $('#lock').classList.add('hidden'); $('#app').classList.remove('hidden');
+    $('#roleLbl').textContent = ROLE==='admin' ? 'Доступ: полный' : 'Доступ: сотрудник';
+    buildNav(); go(LS.get('hub.tab')||'today'); armIdle();
+  }catch(ex){ err.textContent = ex.message || 'Ошибка'; }
+  finally{ $('#unlockBtn').disabled=false; $('#unlockBtn').textContent='Войти'; }
+});
+
+function lock(){
+  ROLE=S=A=KEYS=null; DIRTY=false; $('#view').innerHTML=''; $('#nav').innerHTML='';
+  $('#app').classList.add('hidden'); $('#lock').classList.remove('hidden'); $('#code').focus();
+  document.querySelectorAll('.modal-bg').forEach(m=>m.remove());
+}
+$('#btnLock').onclick = lock;
+let idleT; function armIdle(){ clearTimeout(idleT); if(ROLE) idleT = setTimeout(()=>{ lock(); }, 10*60*1000); }
+['click','keydown','mousemove','touchstart'].forEach(ev=>addEventListener(ev, armIdle, {passive:true}));
+
+/* ===== Локальные правки (пароли, чек-лист) — хранятся зашифрованными ===== */
+async function loadLocalEdits(){
+  const raw = LS.get('hub.edits'); if(!raw) return;
+  try{
+    const box = JSON.parse(raw);
+    if (box.base !== VAULT.admin.updated && box.base < VAULT.admin.updated){ /* опубликованы новые данные — локальные устарели */ LS.del('hub.edits'); return; }
+    const ed = await open(await aes(KEYS.adminKey,['decrypt']), box);
+    Object.assign(A, ed); DIRTY = true;
+  }catch(e){ LS.del('hub.edits'); }
+}
+async function saveLocalEdits(){
+  const box = await seal(await aes(KEYS.adminKey,['encrypt']), {vault:A.vault, launch:A.launch});
+  box.base = VAULT.admin.updated; LS.set('hub.edits', JSON.stringify(box)); DIRTY = true; $('#btnExport').classList.remove('hidden');
+}
+$('#btnExport').onclick = async () => {
+  const now = new Date().toISOString();
+  const v = JSON.parse(JSON.stringify(VAULT));
+  v.updated = now; v.admin = {updated: now, ...(await seal(await aes(KEYS.adminKey,['encrypt']), A))};
+  const blob = new Blob([JSON.stringify(v)], {type:'application/json'});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'vault.json'; a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href), 2000);
+  modal('Изменения выгружены', `<p class="small">Скачан файл <b>vault.json</b>. Он зашифрован: без мастер-кода его не прочитать.</p><p class="small">Чтобы правки появились у всех, отправьте этот файл Claude — он опубликует обновление. До этого правки видны только на этом устройстве.</p>`, [['Понятно', true]]);
+};
+
+/* =================== Навигация =================== */
+const TABS = [
+  ['today','◎','Сегодня','all'], ['stores','▦','Магазины','all'], ['links','↗','Быстрые входы','all'],
+  ['mail','✉','Почты и Workspace','admin'], ['env','⌘','Окружение и прокси','admin'], ['vault','🔑','Пароли','admin'],
+  ['finance','$','Финансы','admin'], ['company','§','Данные компании','admin'],
+  ['kfb','¥','Kungfubuy','all'], ['listing','✎','Листинг товаров','all'], ['gmc','G','GMC и реклама','admin'],
+  ['training','▶','Обучение','all'], ['social','♥','Соцсети','admin'], ['launch','✓','Запуск магазина','admin'],
+];
+const allowed = t => t[3]==='all' || ROLE==='admin';
+function buildNav(){
+  $('#nav').innerHTML = TABS.filter(allowed).map(t=>`<button data-t="${t[0]}"><span class="ico">${t[1]}</span>${t[2]}</button>`).join('');
+  $('#nav').onclick = e => { const b=e.target.closest('button'); if(b) go(b.dataset.t); };
+  $('#btnExport').classList.toggle('hidden', !(ROLE==='admin' && DIRTY));
+}
+function go(t){
+  if(!TABS.find(x=>x[0]===t && allowed(x))) t='today';
+  CUR=t; LS.set('hub.tab',t);
+  document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on', b.dataset.t===t));
+  const v=$('#view'); v.onclick=null; v.innerHTML = VIEWS[t](); bind[t] && bind[t](); $('#main').scrollTop=0;
+}
+addEventListener('keydown', e => { if((e.metaKey||e.ctrlKey) && e.key.toLowerCase()==='k' && ROLE){ e.preventDefault(); go('today'); setTimeout(()=>$('#q')&&$('#q').focus(),0); } });
+
+/* =================== Помощники разметки =================== */
+const head = (t,p,extra='') => `<div class="head"><div><h2>${t}</h2>${p?`<p>${p}</p>`:''}</div>${extra}</div>`;
+const link = (name,url,desc) => `<a class="lk" href="${esc(url)}" target="_blank" rel="noopener noreferrer"><b>${esc(name)}</b>${desc?`<span>${esc(desc)}</span>`:''}</a>`;
+const copyBtn = v => `<button class="copy" data-copy="${esc(v)}" title="Копировать">⧉</button>`;
+const pill = (k,t) => `<span class="pill ${k}">${esc(t)}</span>`;
+const money = n => '$'+n.toFixed(2);
+const today0 = () => { const d=new Date(); d.setHours(0,0,0,0); return d; };
+const fmtD = d => d.toLocaleDateString('ru-RU',{day:'2-digit',month:'2-digit',year:'numeric'});
+const PER = {M:['Ежемесячно',1], Q:['Ежеквартально',3], Y:['Ежегодно',12]};
+document.addEventListener('click', async e => {
+  const c = e.target.closest('[data-copy]'); if(!c) return;
+  await navigator.clipboard.writeText(c.dataset.copy); toast('Скопировано');
+});
+
+function payments(){
+  const t0 = today0();
+  return A.finance.payments.map(p => {
+    let d = new Date(p[0]+'T00:00:00'), rolled=false;
+    while(d < t0){ d.setMonth(d.getMonth()+PER[p[4]][1]); rolled=true; }
+    return {date:d, days:Math.round((d-t0)/864e5), service:p[1], what:p[2], sum:p[3], per:p[4], method:p[5], note:p[6], rolled};
+  }).sort((a,b)=>a.date-b.date);
+}
+const daysCls = n => n<=3?'soon':n<=7?'mid':'';
+const daysTxt = n => n===0?'сегодня':n===1?'завтра':`через ${n} дн.`;
+
+/* =================== Вкладки =================== */
+const VIEWS = {};
+const bind = {};
+
+VIEWS.today = () => {
+  let h = head('Сегодня', new Date().toLocaleDateString('ru-RU',{weekday:'long', day:'numeric', month:'long'}), `<div class="search"><input id="q" placeholder="Поиск по всему (Ctrl+K)"></div>`);
+  h += `<div id="sres" class="sr hidden"></div><div id="todayBody">`;
+  if(ROLE==='admin'){
+    const ps = payments(), soon = ps.filter(p=>p.days<=14);
+    const m30 = ps.filter(p=>p.days<=30).reduce((s,p)=>s+p.sum,0);
+    const perMonth = A.finance.payments.reduce((s,p)=>s+p[3]/PER[p[4]][1],0);
+    h += `<div class="grid g3">
+      <div class="card stat"><span>Ближайший платёж</span><b>${ps[0]?fmtD(ps[0].date):'—'}</b><span>${ps[0]?esc(ps[0].service)+' · '+money(ps[0].sum):''}</span></div>
+      <div class="card stat"><span>К оплате за 30 дней</span><b>${money(m30)}</b><span>${ps.filter(p=>p.days<=30).length} платежей</span></div>
+      <div class="card stat"><span>Расходы в месяц ≈</span><b>${money(perMonth)}</b><span>регулярные подписки</span></div></div>`;
+    h += `<div class="sec">Платежи на 2 недели</div><div class="tbl"><table><tr><th>Дата</th><th>Когда</th><th>Сервис</th><th>За что</th><th class="num">Сумма</th></tr>`+
+      (soon.length? soon.map(p=>`<tr><td>${fmtD(p.date)}</td><td class="days ${daysCls(p.days)}">${daysTxt(p.days)}</td><td><b>${esc(p.service)}</b></td><td>${esc(p.what)}${p.note?`<div class="small muted">${esc(p.note)}</div>`:''}</td><td class="num">${money(p.sum)}</td></tr>`).join('') : `<tr><td colspan="5" class="empty">В ближайшие 2 недели платежей нет</td></tr>`) + `</table></div>`;
+  }
+  h += `<div class="sec">Магазины</div><div class="grid g3">` + S.stores.map(s=>`<div class="card store-card"><div class="top"><div><div class="nm">${esc(s.name)}</div><div class="tg">${esc(s.tag)}</div></div></div><div class="pills">${s.status.map(x=>pill(x[0],x[1])).join('')}</div><div class="btnrow"><a class="btn sm" href="${s.admin}" target="_blank" rel="noopener">Админка ↗</a><a class="btn sm" href="${s.site}" target="_blank" rel="noopener">Сайт ↗</a></div></div>`).join('') + `</div>`;
+  h += `<div class="sec">Частые ссылки</div><div class="links">` +
+    [['Shopify Admin','https://admin.shopify.com','Все магазины'],['Kungfubuy','https://kungfubuy.com','Поставщик'],['Уроки на Диске',S.training.root[1],'Видео для сотрудников'],
+     ...(ROLE==='admin'?[['Dev Dashboard','https://dev.shopify.com/dashboard','Вход через collab'],['Google Workspace Admin','https://admin.google.com','Почты'],['MyPrivateProxy','https://www.myprivateproxy.net','Прокси']]:[['Автоматизация Shopify',S.listing.docs[0][1],'Боты и промпты'],['Claude','https://claude.ai','Карточки через коннектор'],['Сервисы и платформы',S.training.docs[0][1],'Все сервисы']])
+    ].map(l=>link(...l)).join('') + `</div></div>`;
+  return h;
+};
+bind.today = () => {
+  const idx = [];
+  S.stores.forEach(s=>{ idx.push([s.name+' — админка', s.admin, 'Магазин']); idx.push([s.name+' — сайт', s.site, 'Магазин']); idx.push([s.name+' — Instagram', s.instagram,'Магазин']); });
+  S.links.forEach(g=>g.items.forEach(i=>idx.push([i[0],i[1],g.group+' · '+i[2]])));
+  S.training.lessons.forEach(l=>idx.push([`Урок ${l[0]}. ${l[1]}`, l[2], 'Обучение']));
+  S.training.docs.concat(S.listing.docs).forEach(d=>idx.push([d[0],d[1],d[2]]));
+  if(A){ A.links.forEach(g=>g.items.forEach(i=>idx.push([i[0],i[1],g.group+' · '+i[2]]))); A.vault.forEach(v=>v.url&&idx.push([v.name, v.url, 'Пароли · '+v.cat])); }
+  const q=$('#q'), box=$('#sres'), body=$('#todayBody');
+  q.oninput = () => {
+    const s=q.value.trim().toLowerCase();
+    if(!s){ box.classList.add('hidden'); body.classList.remove('hidden'); return; }
+    const r = idx.filter(i=>(i[0]+' '+i[2]+' '+i[1]).toLowerCase().includes(s)).slice(0,30);
+    box.innerHTML = r.length ? r.map(i=>`<a href="${esc(i[1])}" target="_blank" rel="noopener noreferrer"><b>${esc(i[0])}</b><span>${esc(i[2])}</span></a>`).join('') : `<div class="empty">Ничего не найдено</div>`;
+    box.classList.remove('hidden'); body.classList.add('hidden');
+  };
+  q.onkeydown = e => { if(e.key==='Enter'){ const a=box.querySelector('a'); a&&a.click(); } };
+};
+
+VIEWS.stores = () => head('Магазины', 'Основные данные и ссылки по каждому магазину') + `<div class="grid g3">` + S.stores.map(s=>{
+  const sec = A ? A.storeSecrets[s.key] : [];
+  const rows = [['Сайт', `<a href="${s.site}" target="_blank" rel="noopener">${s.site.replace('https://','')}</a>`, ''], ['Админка', `<a href="${s.admin}" target="_blank" rel="noopener">${s.handle}</a>`, copyBtn(s.handle)], ['Рынок', esc(s.market), ''], ['Валюта', esc(s.currency), ''],
+    ['Почта', `<a href="mailto:${s.email}">${s.email}</a>`, copyBtn(s.email)], ['Instagram', `<a href="${s.instagram}" target="_blank" rel="noopener">@${s.instagram.split('/').filter(Boolean).pop()}</a>`, ''],
+    ...sec.map(x=>[esc(x[0]), esc(x[1]), /@|^\d+$/.test(x[1])?copyBtn(x[1]):''])];
+  return `<div class="card store-card"><div class="top"><div><div class="nm">${esc(s.name)}</div><div class="tg">${esc(s.tag)}</div></div></div><div class="pills" style="margin-bottom:12px">${s.status.map(x=>pill(x[0],x[1])).join('')}</div><dl class="kv">${rows.map(r=>`<dt>${r[0]}</dt><dd>${r[1]}</dd><span>${r[2]}</span>`).join('')}</dl><div class="note">${esc(s.note)}</div></div>`;
+}).join('') + `</div>`;
+
+VIEWS.links = () => head('Быстрые входы','Все рабочие сервисы — открываются в браузере') +
+  (A ? A.links.map(g=>`<div class="sec">${esc(g.group)}</div><div class="links">${g.items.map(i=>link(...i)).join('')}</div>`).join('') : '') +
+  S.links.map(g=>`<div class="sec">${esc(g.group)}</div><div class="links">${g.items.map(i=>link(...i)).join('')}</div>`).join('');
+
+VIEWS.mail = () => head('Почты и Workspace','Какая почта для чего. Пароли — во вкладке «Пароли»', `<a class="btn" href="https://admin.google.com" target="_blank" rel="noopener">Workspace Admin ↗</a>`) +
+  `<div class="tbl"><table><tr><th>Адрес</th><th>Где</th><th>Для чего</th><th></th></tr>${A.workspace.map(w=>`<tr><td><a href="mailto:${w[0]}">${w[0]}</a></td><td>${pill(w[1]==='Workspace'?'info':'todo', w[1])}</td><td>${esc(w[2])}</td><td class="num">${copyBtn(w[0])}</td></tr>`).join('')}</table></div>
+  <div class="note">Google Workspace оплачивается ежемесячно по факту (≈75 HK$ + налог). GMC-почты открывать только в своём профиле AdsPower — не в обычном Chrome.</div>`;
+
+VIEWS.env = () => head('Окружение и прокси','Какой прокси и профиль для какого магазина') +
+  `<div class="sec">Схема</div><div class="tbl"><table><tr><th>Для чего</th><th>Профиль AdsPower</th><th>Прокси</th><th>Почта</th></tr>${A.env.map.map(r=>`<tr><td><b>${esc(r[0])}</b></td><td>${esc(r[1])}</td><td>${esc(r[2])}</td><td>${esc(r[3])}</td></tr>`).join('')}</table></div>
+  <div class="sec">Пакеты прокси (MyPrivateProxy, Гонконг)</div><div class="tbl"><table><tr><th>Пакет</th><th>План</th><th>Что</th><th>Статус</th></tr>${A.env.plans.map(r=>`<tr><td><b>${esc(r[0])}</b></td><td class="mono">${esc(r[1])}</td><td>${esc(r[2])}</td><td>${esc(r[3])}</td></tr>`).join('')}</table></div>
+  <div class="sec">Правила гигиены</div><div class="card"><ul class="rules">${A.env.rules.map(r=>`<li>${esc(r)}</li>`).join('')}</ul></div>
+  <div class="note">Логины, пароли и IP:порт прокси хранятся во вкладке «Пароли», категория «Прокси».</div>`;
+
+let vaultCat = 'Все', showPw = {};
+VIEWS.vault = () => {
+  const cats = ['Все', ...new Set(A.vault.map(v=>v.cat))];
+  const list = A.vault.map((v,i)=>({...v,i})).filter(v=>vaultCat==='Все'||v.cat===vaultCat);
+  return head('Пароли','Зашифрованы мастер-кодом. Пароль копируется кнопкой, буфер очищается через 30 с', `<button class="btn primary" id="vAdd">+ Добавить</button>`) +
+  (DIRTY?`<div class="banner"><span>Есть изменения только на этом устройстве. Выгрузите их, чтобы они появились у всех.</span><button class="btn sm" onclick="document.getElementById('btnExport').click()">Выгрузить</button></div>`:'') +
+  `<div class="tabs" id="vCats">${cats.map(c=>`<button class="${c===vaultCat?'on':''}" data-c="${esc(c)}">${esc(c)}</button>`).join('')}</div>
+  <div class="tbl"><table><tr><th>Сервис</th><th>Логин</th><th>Пароль</th><th>Заметка</th><th></th></tr>${list.map(v=>`<tr>
+    <td><b>${v.url?`<a href="${esc(v.url)}" target="_blank" rel="noopener noreferrer">${esc(v.name)}</a>`:esc(v.name)}</b><div class="small muted">${esc(v.cat)}</div></td>
+    <td style="white-space:nowrap">${v.login?`<span class="mono">${esc(v.login)}</span>${copyBtn(v.login)}`:'<span class="muted">—</span>'}</td>
+    <td>${v.password?`<span class="pw"><span class="mono">${showPw[v.i]?esc(v.password):'••••••••'}</span><button class="copy" data-eye="${v.i}" title="Показать">${showPw[v.i]?'◡':'👁'}</button><button class="copy" data-pw="${v.i}" title="Копировать">⧉</button></span>`:'<span class="muted" style="white-space:nowrap">не заполнен</span>'}</td>
+    <td class="small">${esc(v.note)}</td>
+    <td class="num"><button class="btn sm" data-edit="${v.i}">Изменить</button></td></tr>`).join('')}</table></div>`;
+};
+bind.vault = () => {
+  $('#vCats').onclick = e => { const b=e.target.closest('button'); if(b){ vaultCat=b.dataset.c; go('vault'); } };
+  $('#vAdd').onclick = () => editVault(-1);
+  $('#view').onclick = async e => {
+    const t = e.target.closest('[data-eye],[data-pw],[data-edit]'); if(!t) return;
+    if(t.dataset.eye){ showPw[t.dataset.eye]=!showPw[t.dataset.eye]; go('vault'); }
+    if(t.dataset.pw){ const p=A.vault[t.dataset.pw].password; await navigator.clipboard.writeText(p); toast('Пароль скопирован · очистится через 30 с'); setTimeout(async()=>{ try{ if((await navigator.clipboard.readText())===p) await navigator.clipboard.writeText(''); }catch(_){ navigator.clipboard.writeText('').catch(()=>{}); } }, 30000); }
+    if(t.dataset.edit) editVault(+t.dataset.edit);
+  };
+};
+function editVault(i){
+  const v = i>=0 ? A.vault[i] : {cat:'Сервисы', name:'', url:'', login:'', password:'', note:''};
+  const cats = [...new Set(A.vault.map(x=>x.cat))];
+  const f = (k,l,t='text') => `<div class="field"><label>${l}</label><input id="f_${k}" type="${t}" value="${esc(v[k])}" autocomplete="off"></div>`;
+  modal(i>=0?'Изменить запись':'Новая запись',
+    `<div class="field"><label>Категория</label><input id="f_cat" list="catl" value="${esc(v.cat)}"><datalist id="catl">${cats.map(c=>`<option value="${esc(c)}">`).join('')}</datalist></div>` + f('name','Название') + f('url','Ссылка') + f('login','Логин') + f('password','Пароль','password') + f('note','Заметка'),
+    [ ...(i>=0?[['Удалить', async()=>{ if(!confirm('Удалить запись «'+v.name+'»?')) return false; A.vault.splice(i,1); await saveLocalEdits(); go('vault'); }]]:[]), ['Отмена', true], ['Сохранить', async()=>{
+      const n = {}; ['cat','name','url','login','password','note'].forEach(k=>n[k]=$('#f_'+k).value.trim());
+      if(!n.name){ toast('Укажите название'); return false; }
+      if(i>=0) A.vault[i]=n; else A.vault.push(n);
+      await saveLocalEdits(); go('vault'); toast('Сохранено на этом устройстве');
+    }, 'primary'] ]);
+}
+
+let finTab='pay';
+VIEWS.finance = () => {
+  const ps = payments(), exp = A.finance.expenses, total = exp.reduce((s,e)=>s+e[3],0);
+  const perMonth = A.finance.payments.reduce((s,p)=>s+p[3]/PER[p[4]][1],0);
+  let h = head('Финансы','Даты продлений сдвигаются автоматически по периоду', `<a class="btn" href="https://claude.ai/artifact/7qTUzFdBVUVUK4S8d4nLuP" target="_blank" rel="noopener">Исходная таблица ↗</a>`);
+  h += `<div class="grid g3"><div class="card stat"><span>К оплате за 30 дней</span><b>${money(ps.filter(p=>p.days<=30).reduce((s,p)=>s+p.sum,0))}</b><span>${ps.filter(p=>p.days<=30).length} платежей</span></div><div class="card stat"><span>Регулярно в месяц ≈</span><b>${money(perMonth)}</b><span>${A.finance.payments.length} подписок</span></div><div class="card stat"><span>Всего потрачено</span><b>${money(total)}</b><span>${exp.length} записей</span></div></div>`;
+  h += `<div class="tabs" id="finT" style="margin-top:18px">${[['pay','Платежи'],['exp','Расходы'],['ads','Реклама']].map(t=>`<button data-f="${t[0]}" class="${finTab===t[0]?'on':''}">${t[1]}</button>`).join('')}</div>`;
+  if(finTab==='pay') h += `<div class="tbl"><table><tr><th>Дата</th><th>Осталось</th><th>Сервис</th><th>За что</th><th class="num">Сумма</th><th>Период</th><th>Оплата</th></tr>${ps.map(p=>`<tr><td>${fmtD(p.date)}${p.rolled?`<div class="small muted">сдвинуто, сверить списание</div>`:''}</td><td class="days ${daysCls(p.days)}">${daysTxt(p.days)}</td><td><b>${esc(p.service)}</b></td><td>${esc(p.what)}${p.note?`<div class="small muted">${esc(p.note)}</div>`:''}</td><td class="num">${money(p.sum)}</td><td class="small">${PER[p.per][0]}</td><td class="small">${esc(p.method)}</td></tr>`).join('')}</table></div>`;
+  if(finTab==='exp') h += `<div class="tbl"><table><tr><th>Дата</th><th>Сервис</th><th>За что</th><th class="num">Сумма</th></tr>${[...exp].sort((a,b)=>b[0].localeCompare(a[0])).map(e=>`<tr><td>${fmtD(new Date(e[0]+'T00:00:00'))}</td><td><b>${esc(e[1])}</b></td><td>${esc(e[2])}</td><td class="num">${money(e[3])}</td></tr>`).join('')}</table></div>`;
+  if(finTab==='ads') h += `<div class="tbl"><table><tr><th>Дата</th><th>Площадка</th><th>Магазин</th><th class="num">Сумма</th><th>Заметка</th></tr>${A.finance.ads.map(a=>`<tr><td>${fmtD(new Date(a[0]+'T00:00:00'))}</td><td>${esc(a[1])}</td><td><b>${esc(a[2])}</b></td><td class="num">${esc(a[3])}</td><td class="small">${esc(a[4])}</td></tr>`).join('')}</table></div>`;
+  return h + `<div class="note">Напоминания о платежах приходят на почту накануне в рабочий день. Новый платёж или расход — напишите Claude, он обновит данные у всех.</div>`;
+};
+bind.finance = () => { $('#finT').onclick = e => { const b=e.target.closest('button'); if(b){ finTab=b.dataset.f; go('finance'); } }; };
+
+VIEWS.company = () => head('Данные компании','Для форм Google, Shopify, Airwallex. Адрес уже разбит на поля') +
+  `<div class="card"><dl class="kv">${A.company.map(c=>`<dt>${esc(c[0])}</dt><dd class="mono">${esc(c[1])}</dd><span>${copyBtn(c[1])}</span>`).join('')}</dl>
+  <div class="btnrow"><button class="btn" data-copy="${esc(A.company.slice(3).map(c=>c[1]).join(', ')+', Hong Kong')}">Копировать адрес одной строкой</button></div></div>
+  <div class="note">В формах Google и Shopify улицу вводить в первую строку и выбирать подсказку из списка, а помещение — во вторую строку.</div>`;
+
+VIEWS.kfb = () => head('Kungfubuy','Поставщик: правила и калькулятор цены', `<a class="btn" href="${S.kungfubuy.link}" target="_blank" rel="noopener">Открыть Kungfubuy ↗</a>`) +
+  `<div class="calc"><div class="card"><h3>Калькулятор цены</h3>
+    <div class="grid g2"><div class="field"><label>Себестоимость за штуку с доставкой</label><input id="kCost" type="number" min="0" step="0.01" placeholder="например 12.40"></div>
+    <div class="field"><label>Валюта магазина</label><select id="kCur"><option value="£">£ — Brisenne, Oakweft</option><option value="€">€ — lonrae</option></select></div></div>
+    <div class="field" style="margin-top:10px"><label>Проверить свою цену (необязательно)</label><input id="kPrice" type="number" min="0" step="0.01" placeholder="например 39.99"></div>
+    <div class="res" id="kRes" style="margin-top:14px"></div></div>
+  <div class="card"><h3>Правила</h3><dl class="rule-t">${S.kungfubuy.facts.map(f=>`<dt>${esc(f[0])}</dt><dd>${esc(f[1])}</dd>`).join('')}</dl></div></div>`;
+bind.kfb = () => {
+  const endings = [4.95,4.99,9.95,9.99];
+  const nice = min => { for(let base=0; base<10000; base+=10) for(const e of endings){ const p=+(base+e).toFixed(2); if(p>=min-1e-9) return p; } };
+  const run = () => {
+    const c = parseFloat($('#kCost').value), cur=$('#kCur').value, pr=parseFloat($('#kPrice').value), R=$('#kRes');
+    if(!(c>0)){ R.innerHTML = `<div class="stat" style="grid-column:1/-1"><span>Введите себестоимость — калькулятор подберёт цену с окончанием .95/.99</span></div>`; return; }
+    const rec = nice(c/S.kungfubuy.target), minP = nice(c/S.kungfubuy.max);
+    let h = `<div class="stat"><span>Рекомендуемая цена (≤28%)</span><b>${cur}${rec.toFixed(2)}</b><span>доля ${(c/rec*100).toFixed(1)}%</span></div>
+      <div class="stat"><span>Минимально допустимая (≤38%)</span><b>${cur}${minP.toFixed(2)}</b><span>доля ${(c/minP*100).toFixed(1)}%</span></div>`;
+    if(pr>0){ const sh=c/pr*100, ok=sh<=38, end=endings.some(e=>Math.abs((pr%10)-e)<0.001);
+      h += `<div class="stat"><span>Ваша цена ${cur}${pr.toFixed(2)}</span><b style="color:${ok?'var(--ok)':'var(--bad)'}">${sh.toFixed(1)}%</b><span>${ok?(sh<=28?'отлично':'допустимо'):'слишком дорогая закупка'}${end?'':' · окончание не .95/.99'}</span></div>`;
+    } else h += `<div class="stat"><span>Цель</span><b>28%</b><span>максимум 38%</span></div>`;
+    R.innerHTML = h;
+  };
+  ['kCost','kCur','kPrice'].forEach(id=>$('#'+id).addEventListener('input',run)); run();
+};
+
+VIEWS.listing = () => head('Листинг товаров','Стандарты карточек для всех трёх магазинов') +
+  `<div class="card"><dl class="rule-t">${S.listing.rules.map(r=>`<dt>${esc(r[0])}</dt><dd>${esc(r[1])}</dd>`).join('')}</dl></div>
+  <div class="sec">Боты, промпты и настройки</div><div class="links">${S.listing.docs.map(d=>link(...d)).join('')}</div>`;
+
+VIEWS.gmc = () => head('GMC и реклама','Правила Merchant Center и порядок запуска Google Ads') +
+  `<div class="tbl"><table><tr><th>Магазин</th><th>GMC</th><th>Реклама</th></tr>${A.gmc.status.map(s=>`<tr><td><b>${esc(s[0])}</b></td><td>${pill(s[1],s[2])}</td><td>${esc(s[3])}</td></tr>`).join('')}</table></div>
+  <div class="grid g2" style="margin-top:14px"><div class="card"><h3>Правила GMC</h3><ul class="rules">${A.gmc.rules.map(r=>`<li>${esc(r)}</li>`).join('')}</ul></div>
+  <div class="card"><h3>Запуск Google Ads</h3><ul class="rules">${A.gmc.ads.map(r=>`<li>${esc(r)}</li>`).join('')}</ul>
+  <div class="btnrow"><a class="btn sm" href="https://merchants.google.com" target="_blank" rel="noopener">GMC ↗</a><a class="btn sm" href="https://ads.google.com" target="_blank" rel="noopener">Google Ads ↗</a><a class="btn sm" href="${S.training.docs[2][1]}" target="_blank" rel="noopener">GMC checklist ↗</a></div></div></div>
+  <div class="note">GMC и Google Ads открывать только в профиле AdsPower с гонконгским прокси.</div>`;
+
+VIEWS.training = () => head('Обучение','Видеоуроки для сотрудников и материалы', `<a class="btn" href="${S.training.root[1]}" target="_blank" rel="noopener">Папка с уроками ↗</a>`) +
+  `<div class="grid g2">${S.training.lessons.map(l=>`<a class="lesson" href="${l[2]}" target="_blank" rel="noopener"><span class="n">${l[0]}</span><span>${esc(l[1])}</span></a>`).join('')}</div>
+  <div class="sec">Документы</div><div class="links">${S.training.docs.map(d=>link(...d)).join('')}${ROLE==='admin'?link('Курс Akulia Gads','https://akuliagads.ru/course/132820','Исходный курс'):''}</div>`;
+
+VIEWS.social = () => head('Соцсети и продвижение','Instagram магазинов и история накруток', `<a class="btn" href="https://unu.im/tasks/orders" target="_blank" rel="noopener">Unu.im ↗</a>`) +
+  `<div class="links">${A.social.accounts.map(a=>link(a[0], a[1], '@'+a[1].split('/').filter(Boolean).pop())).join('')}</div>
+  <div class="sec">История накруток</div><div class="tbl"><table><tr><th>Дата</th><th>Магазин</th><th>Что</th><th class="num">Сумма</th></tr>${A.social.boosts.map(b=>`<tr><td>${b[0]}</td><td><b>${esc(b[1])}</b></td><td>${esc(b[2])}</td><td class="num">${esc(b[3])}</td></tr>`).join('')}</table></div>`;
+
+VIEWS.launch = () => {
+  const L=A.launch, keys=Object.keys(L.state), names={brisenne:'Brisenne',oakweft:'Oakweft',lonrae:'lonrae'};
+  const pct = k => Math.round(L.state[k].reduce((a,b)=>a+b,0)/L.steps.length*100);
+  return head('Запуск магазина','Путь от домена до рекламы. Нажмите на ячейку, чтобы сменить статус') +
+  `<div class="grid g3">${keys.map(k=>`<div class="card stat"><span>${names[k]}</span><b>${pct(k)}%</b><div class="bar"><i style="width:${pct(k)}%"></i></div></div>`).join('')}</div>
+  <div class="tbl" style="margin-top:14px"><table><tr><th>#</th><th>Шаг</th>${keys.map(k=>`<th style="text-align:center">${names[k]}</th>`).join('')}</tr>
+  ${L.steps.map((s,i)=>`<tr><td class="muted">${i+1}</td><td>${esc(s)}</td>${keys.map(k=>{const v=L.state[k][i];return `<td style="text-align:center"><button class="chk ${v===1?'d1':v?'d05':''}" data-k="${k}" data-i="${i}" title="${v===1?'Готово':v?'В процессе':'Не начато'}">${v===1?'✓':v?'…':''}</button></td>`}).join('')}</tr>`).join('')}</table></div>
+  <div class="note">✓ — готово, … — в процессе. Шаблон подходит и для следующего магазина.</div>`;
+};
+bind.launch = () => { $('#view').onclick = async e => { const b=e.target.closest('.chk'); if(!b) return; const a=A.launch.state[b.dataset.k], i=+b.dataset.i; a[i] = a[i]===0?0.5:a[i]===0.5?1:0; await saveLocalEdits(); go('launch'); }; };
+
+/* =================== Модальное окно =================== */
+function modal(title, body, acts){
+  const bg=document.createElement('div'); bg.className='modal-bg';
+  bg.innerHTML=`<div class="modal"><h3>${esc(title)}</h3>${body}<div class="acts"></div></div>`;
+  const ac=bg.querySelector('.acts');
+  acts.forEach(([l,fn,cls])=>{ const b=document.createElement('button'); b.className='btn'+(cls?' '+cls:''); b.textContent=l; b.onclick=async()=>{ if(fn===true || (await fn())!==false) bg.remove(); }; ac.appendChild(b); });
+  bg.onclick=e=>{ if(e.target===bg) bg.remove(); };
+  document.body.appendChild(bg); const fi=bg.querySelector('input'); fi&&fi.focus();
+}
+
+/* =================== Установка как приложение =================== */
+let deferred=null;
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferred=e; $('#btnInstall').classList.remove('hidden'); });
+$('#btnInstall').onclick = async () => { if(!deferred) return; deferred.prompt(); await deferred.userChoice; deferred=null; $('#btnInstall').classList.add('hidden'); };
+if('serviceWorker' in navigator && location.protocol==='https:') navigator.serviceWorker.register('sw.js');
+loadVault().then(v=>VAULT=v).catch(()=>{});
+</script>
+</body>
+</html>
