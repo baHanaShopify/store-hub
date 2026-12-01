@@ -1,4 +1,4 @@
-// Store Hub service worker. Версия: 2026-12-01T07:58:05.257Z
+// Store Hub service worker. Версия: 2026-12-01T07:59:58.268Z
 const CACHE = 'hub-__VERSION__';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
@@ -8,7 +8,7 @@ self.addEventListener('fetch', e => {
   if (url.origin !== location.origin || e.request.method !== 'GET') return;
   // Данные и страница — сначала из сети (свежие), без сети — из кэша
   if (url.pathname.endsWith('vault.json') || e.request.mode === 'navigate' || url.pathname.endsWith('index.html')) {
-    e.respondWith(fetch(e.request).then(r => { const cp = r.clone(); caches.open(CACHE).then(c => c.put(e.request, cp)); return r; }).catch(() => caches.match(e.request).then(r => r || caches.match('index.html'))));
+    e.respondWith(fetch(e.request, {cache:'no-store'}).then(r => { const cp = r.clone(); caches.open(CACHE).then(c => c.put(e.request, cp)); return r; }).catch(() => caches.match(e.request).then(r => r || caches.match('index.html'))));
     return;
   }
   e.respondWith(caches.match(e.request).then(r => r || fetch(e.request)));

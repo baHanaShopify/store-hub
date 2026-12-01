@@ -312,7 +312,7 @@ function toast(t){ const el=$('#toast'); el.textContent=t; el.classList.add('on'
 
 async function loadVault(){
   try{
-    const r = await fetch('vault.json', {cache:'no-cache'});
+    const r = await fetch('vault.json', {cache:'no-store'});
     if(!r.ok) throw 0; const v = await r.json(); LS.set('hub.vault', JSON.stringify(v)); return v;
   }catch(e){ const c = LS.get('hub.vault'); if(c) return JSON.parse(c); throw new Error('Нет данных: нужен интернет при первом запуске'); }
 }
@@ -355,7 +355,7 @@ async function enter(payload){
   }
   $('#lock').classList.add('hidden'); $('#app').classList.remove('hidden');
   $('#roleLbl').textContent = (ROLE==='admin' ? 'Доступ: полный' : 'Доступ: сотрудник') + (REMEMBERED?' · запомнено':'');
-  $('#btnLock').innerHTML = REMEMBERED ? ic('out')+'<span>Выйти на этом устройстве</span>' : ic('lock')+'<span>Заблокировать</span>';
+  $('#btnLock').innerHTML = ic('out')+'<span>Выйти</span>';
   startClock(); refreshReminders();
   buildNav(); go(LS.get('hub.tab')||'today'); armIdle();
 }
@@ -386,7 +386,7 @@ function lock(){
   $('#app').classList.add('hidden'); $('#lock').classList.remove('hidden'); $('#code').focus();
   document.querySelectorAll('.modal-bg').forEach(m=>m.remove());
 }
-$('#btnLock').onclick = async () => { if(REMEMBERED){ if(!confirm('Выйти на этом устройстве? Потом понадобится снова ввести код.')) return; await rememberClear(); } lock(); };
+$('#btnLock').onclick = async () => { if(!confirm('Выйти? Чтобы войти снова, понадобится код доступа.')) return; await rememberClear(); lock(); };
 let idleT; function armIdle(){ clearTimeout(idleT); if(ROLE && !REMEMBERED) idleT = setTimeout(()=>{ lock(); }, 10*60*1000); }
 ['click','keydown','mousemove','touchstart'].forEach(ev=>addEventListener(ev, armIdle, {passive:true}));
 
@@ -656,7 +656,7 @@ VIEWS.stores = () => head('Магазины', 'Основные данные и 
   const rows = [['Сайт', `<a href="${s.site}" target="_blank" rel="noopener">${s.site.replace('https://','')}</a>`, ''], ['Админка', `<a href="${s.admin}" target="_blank" rel="noopener">${s.handle}</a>`, copyBtn(s.handle)], ['Launch Table', `<a href="${s.launch}" target="_blank" rel="noopener">Таблица товаров ↗</a>`, ''], ['Рынок', esc(s.market), ''], ['Валюта', esc(s.currency), ''],
     ['Почта', `<a href="mailto:${s.email}">${s.email}</a>`, copyBtn(s.email)], ['Instagram', `<a href="${s.instagram}" target="_blank" rel="noopener">@${s.instagram.split('/').filter(Boolean).pop()}</a>`, ''],
     ...sec.map(x=>[esc(x[0]), esc(x[1]), /@|^\d+$/.test(x[1])?copyBtn(x[1]):''])];
-  return `<div class="card store-card"><div class="top"><div><div class="nm">${esc(s.name)}</div><div class="tg">${esc(s.tag)}</div></div></div><div class="pills" style="margin-bottom:12px">${s.status.map(x=>pill(x[0],x[1])).join('')}</div><dl class="kv">${rows.map(r=>`<dt>${r[0]}</dt><dd>${r[1]}</dd><span>${r[2]}</span>`).join('')}</dl><div class="note">${esc(s.note)}</div></div>`;
+  return `<div class="card store-card"><div class="top"><div><div class="nm">${esc(s.name)}</div><div class="tg">${esc(s.tag)}</div></div></div><div class="pills" style="margin-bottom:12px">${s.status.map(x=>pill(x[0],x[1])).join('')}</div><dl class="kv">${rows.map(r=>`<dt>${r[0]}</dt><dd>${r[1]}</dd><span>${r[2]}</span>`).join('')}</dl></div>`;
 }).join('') + `</div>`;
 
 const driveAll = () => [...(S.driveLinks||[]), ...((A&&A.driveLinks)||[])].sort((a,b)=>b[0].localeCompare(a[0]));
@@ -668,13 +668,13 @@ VIEWS.links = () => head('Быстрые входы','Все рабочие се
 
 VIEWS.mail = () => head('Почты и Workspace','Какая почта для чего. Пароли — во вкладке «Пароли»', `<a class="btn" href="https://admin.google.com" target="_blank" rel="noopener">Workspace Admin ↗</a>`) +
   `<div class="tbl"><table><tr><th>Адрес</th><th>Где</th><th>Для чего</th><th></th></tr>${A.workspace.map(w=>`<tr><td><a href="mailto:${w[0]}">${w[0]}</a></td><td>${pill(w[1]==='Workspace'?'info':'todo', w[1])}</td><td>${esc(w[2])}</td><td class="num">${copyBtn(w[0])}</td></tr>`).join('')}</table></div>
-  <div class="note">Google Workspace оплачивается ежемесячно по факту (≈75 HK$ + налог). GMC-почты открывать только в своём профиле AdsPower — не в обычном Chrome.</div>`;
+  `;
 
 VIEWS.env = () => head('Окружение и прокси','Какой прокси и профиль для какого магазина') +
   `<div class="sec">Схема</div><div class="tbl"><table><tr><th>Для чего</th><th>Профиль AdsPower</th><th>Прокси</th><th>Почта</th></tr>${A.env.map.map(r=>`<tr><td><b>${esc(r[0])}</b></td><td>${esc(r[1])}</td><td>${esc(r[2])}</td><td>${esc(r[3])}</td></tr>`).join('')}</table></div>
   <div class="sec">Пакеты прокси (MyPrivateProxy, Гонконг)</div><div class="tbl"><table><tr><th>Пакет</th><th>План</th><th>Что</th><th>Статус</th></tr>${A.env.plans.map(r=>`<tr><td><b>${esc(r[0])}</b></td><td class="mono">${esc(r[1])}</td><td>${esc(r[2])}</td><td>${esc(r[3])}</td></tr>`).join('')}</table></div>
   <div class="sec">Правила гигиены</div><div class="card"><ul class="rules">${A.env.rules.map(r=>`<li>${esc(r)}</li>`).join('')}</ul></div>
-  <div class="note">Логины, пароли и IP:порт прокси хранятся во вкладке «Пароли», категория «Прокси».</div>`;
+  `;
 
 let vaultCat = 'Все', showPw = {};
 VIEWS.vault = () => {
@@ -724,14 +724,14 @@ VIEWS.finance = () => {
   if(finTab==='pay') h += `<div class="tbl"><table><tr><th>Дата</th><th>Осталось</th><th>Сервис</th><th>За что</th><th class="num">Сумма</th><th>Период</th><th>Оплата</th></tr>${ps.map(p=>`<tr><td>${fmtD(p.date)}${p.rolled?`<div class="small muted">сдвинуто, сверить списание</div>`:''}</td><td class="days ${daysCls(p.days)}">${daysTxt(p.days)}</td><td><b>${esc(p.service)}</b></td><td>${esc(p.what)}${p.note?`<div class="small muted">${esc(p.note)}</div>`:''}</td><td class="num">${money(p.sum)}</td><td class="small">${PER[p.per][0]}</td><td class="small">${esc(p.method)}</td></tr>`).join('')}</table></div>`;
   if(finTab==='exp') h += `<div class="tbl"><table><tr><th>Дата</th><th>Сервис</th><th>За что</th><th class="num">Сумма</th></tr>${[...exp].sort((a,b)=>b[0].localeCompare(a[0])).map(e=>`<tr><td>${fmtD(new Date(e[0]+'T00:00:00'))}</td><td><b>${esc(e[1])}</b></td><td>${esc(e[2])}</td><td class="num">${money(e[3])}</td></tr>`).join('')}</table></div>`;
   if(finTab==='ads') h += `<div class="tbl"><table><tr><th>Дата</th><th>Площадка</th><th>Магазин</th><th class="num">Сумма</th><th>Заметка</th></tr>${A.finance.ads.map(a=>`<tr><td>${fmtD(new Date(a[0]+'T00:00:00'))}</td><td>${esc(a[1])}</td><td><b>${esc(a[2])}</b></td><td class="num">${esc(a[3])}</td><td class="small">${esc(a[4])}</td></tr>`).join('')}</table></div>`;
-  return h + `<div class="note">Напоминания о платежах приходят на почту накануне в рабочий день. Новый платёж или расход — напишите Claude, он обновит данные у всех.</div>`;
+  return h;
 };
 bind.finance = () => { $('#finT').onclick = e => { const b=e.target.closest('button'); if(b){ finTab=b.dataset.f; go('finance'); } }; };
 
 VIEWS.company = () => head('Данные компании','Для форм Google, Shopify, Airwallex. Адрес уже разбит на поля') +
   `<div class="card"><dl class="kv">${A.company.map(c=>`<dt>${esc(c[0])}</dt><dd class="mono">${esc(c[1])}</dd><span>${copyBtn(c[1])}</span>`).join('')}</dl>
   <div class="btnrow"><button class="btn" data-copy="${esc(A.company.slice(3).map(c=>c[1]).join(', ')+', Hong Kong')}">Копировать адрес одной строкой</button></div></div>
-  <div class="note">В формах Google и Shopify улицу вводить в первую строку и выбирать подсказку из списка, а помещение — во вторую строку.</div>`;
+  `;
 
 VIEWS.kfb = () => head('Kungfubuy','Поставщик: правила и калькулятор цены', `<a class="btn" href="${S.kungfubuy.link}" target="_blank" rel="noopener">Открыть Kungfubuy ↗</a>`) +
   `<div class="calc"><div class="card"><h3>Калькулятор цены</h3>
@@ -767,7 +767,7 @@ VIEWS.gmc = () => head('GMC и реклама','Правила Merchant Center �
   <div class="grid g2" style="margin-top:14px"><div class="card"><h3>Правила GMC</h3><ul class="rules">${A.gmc.rules.map(r=>`<li>${esc(r)}</li>`).join('')}</ul></div>
   <div class="card"><h3>Запуск Google Ads</h3><ul class="rules">${A.gmc.ads.map(r=>`<li>${esc(r)}</li>`).join('')}</ul>
   <div class="btnrow"><a class="btn sm" href="https://merchants.google.com" target="_blank" rel="noopener">GMC ↗</a><a class="btn sm" href="https://ads.google.com" target="_blank" rel="noopener">Google Ads ↗</a><a class="btn sm" href="${S.training.docs[2][1]}" target="_blank" rel="noopener">GMC checklist ↗</a></div></div></div>
-  <div class="note">GMC и Google Ads открывать только в профиле AdsPower с гонконгским прокси.</div>`;
+  `;
 
 let compQ='', compSrc='Все';
 VIEWS.comp = () => {
@@ -775,7 +775,7 @@ VIEWS.comp = () => {
   return head('Конкуренты', `${S.competitors.length} дропшип-магазинов, которые прошли проверку`, searchBox('cq','Название или сайт .com', compQ)) +
   `<div class="tabs" id="cSrc">${srcs.map(x=>`<button class="${x===compSrc?'on':''}" data-s="${esc(x)}">${esc(x)}</button>`).join('')}</div>
   <div class="tbl"><table id="cTbl"><thead><tr><th>Магазин</th><th>Ниша</th><th>Трафик</th><th>Рынок</th><th>Подбирали для</th><th>Заметки</th></tr></thead><tbody></tbody></table></div>
-  <div class="note">Полные таблицы с проверкой (реклама, фото, каталог): ${S.competitorSources.map(x=>`<a href="${x[1]}" target="_blank" rel="noopener">${esc(x[0])}</a>`).join(' · ')}</div>`;
+  <div class="sec" style="justify-content:flex-start;gap:14px">Полные таблицы: ${S.competitorSources.map(x=>`<a href="${x[1]}" target="_blank" rel="noopener">${esc(x[0])}</a>`).join(' · ')}</div>`;
 };
 bind.comp = () => {
   const name = d => d.replace(/^www\./,'').replace(/\.(com|co\.uk|co|de|fr|nl|pl|se|it|ch|shop|uk|dk)$/,'').replace(/[-.]/g,' ');
@@ -804,7 +804,7 @@ VIEWS.launch = () => {
   `<div class="grid g3">${keys.map(k=>`<div class="card stat"><span>${names[k]}</span><b>${pct(k)}%</b><div class="bar"><i style="width:${pct(k)}%"></i></div></div>`).join('')}</div>
   <div class="tbl" style="margin-top:14px"><table><tr><th>#</th><th>Шаг</th>${keys.map(k=>`<th style="text-align:center">${names[k]}</th>`).join('')}</tr>
   ${L.steps.map((s,i)=>`<tr><td class="muted">${i+1}</td><td>${esc(s)}</td>${keys.map(k=>{const v=L.state[k][i];return `<td style="text-align:center"><button class="chk ${v===1?'d1':v?'d05':''}" data-k="${k}" data-i="${i}" title="${v===1?'Готово':v?'В процессе':'Не начато'}">${v===1?'✓':v?'…':''}</button></td>`}).join('')}</tr>`).join('')}</table></div>
-  <div class="note">✓ — готово, … — в процессе. Шаблон подходит и для следующего магазина.</div>`;
+  `;
 };
 bind.launch = () => { $('#view').onclick = async e => { const b=e.target.closest('.chk'); if(!b) return; const a=A.launch.state[b.dataset.k], i=+b.dataset.i; a[i] = a[i]===0?0.5:a[i]===0.5?1:0; await saveLocalEdits(); go('launch'); }; };
 
@@ -822,7 +822,19 @@ function modal(title, body, acts){
 let deferred=null;
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferred=e; $('#btnInstall').classList.remove('hidden'); });
 $('#btnInstall').onclick = async () => { if(!deferred) return; deferred.prompt(); await deferred.userChoice; deferred=null; $('#btnInstall').classList.add('hidden'); };
-if('serviceWorker' in navigator && location.protocol==='https:') navigator.serviceWorker.register('sw.js');
+/* ===== Автообновление: новая версия и новые данные подтягиваются сами ===== */
+if('serviceWorker' in navigator && location.protocol==='https:'){
+  const hadCtrl = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register('sw.js', {updateViaCache:'none'}).then(reg=>{ setInterval(()=>reg.update().catch(()=>{}), 5*60000); });
+  navigator.serviceWorker.addEventListener('controllerchange', ()=>{ if(hadCtrl) location.reload(); });
+}
+async function checkData(){
+  try{
+    const r = await fetch('vault.json', {cache:'no-store'}); if(!r.ok) return; const v = await r.json();
+    if(VAULT && v.updated !== VAULT.updated){ VAULT = v; LS.set('hub.vault', JSON.stringify(v)); if(KEYS){ const t=CUR; await enter(KEYS); go(t); toast('Данные обновлены'); } }
+  }catch(e){}
+}
+setInterval(checkData, 5*60000); addEventListener('focus', checkData);
 (async()=>{
   try{ VAULT = await loadVault(); }catch(e){ return; }
   const p = await rememberLoad();
