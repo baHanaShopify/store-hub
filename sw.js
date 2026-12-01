@@ -1,4 +1,4 @@
-// Store Hub service worker. Версия: 2026-12-01T09:04:35.077Z
+// Shopify Desk service worker. Версия: 2026-12-01T09:33:03.753Z
 const CACHE = 'hub-__VERSION__';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'inter-latin.woff2', 'inter-cyrillic.woff2'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });

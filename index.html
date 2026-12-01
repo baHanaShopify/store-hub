@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Store Hub</title>
+<title>Shopify Desk</title>
 <meta name="theme-color" content="#1f3b34">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex, nofollow">
@@ -12,7 +12,7 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Store Hub">
+<meta name="apple-mobile-web-app-title" content="Shopify Desk">
 <style>
 @font-face{font-family:"InterV";font-style:normal;font-display:swap;font-weight:100 900;src:url(inter-cyrillic.woff2) format("woff2");unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
 @font-face{font-family:"InterV";font-style:normal;font-display:swap;font-weight:100 900;src:url(inter-latin.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
@@ -283,11 +283,11 @@ ul.rules li:before{content:"";flex:none;width:6px;height:6px;border-radius:50%;b
 </head>
 <body>
 
-<div id="splash"><div class="logo">SH</div></div>
+<div id="splash"><div class="logo">SD</div></div>
 <div id="lock" class="hidden">
   <form class="lock-card" id="lockForm" autocomplete="off">
-    <div class="logo">SH</div>
-    <h1>Store Hub</h1>
+    <div class="logo">SD</div>
+    <h1>Shopify Desk</h1>
     <p>Brisenne · Oakweft · lonrae</p>
     <input id="code" class="code-in" type="password" inputmode="text" placeholder="Код доступа" autocomplete="off" autofocus>
     <label class="remember"><input type="checkbox" id="remember" checked> Запомнить на этом устройстве</label>
@@ -298,7 +298,7 @@ ul.rules li:before{content:"";flex:none;width:6px;height:6px;border-radius:50%;b
 
 <div id="app" class="hidden">
   <aside id="side">
-    <div class="brand"><div class="logo">SH</div><div><b>Store Hub</b><span>3 магазина</span></div></div>
+    <div class="brand"><div class="logo">SD</div><div><b>Shopify Desk</b><span>3 магазина</span></div></div>
     <nav id="nav"></nav>
     <div class="side-foot">
       <div class="role" id="roleLbl"></div>
@@ -466,7 +466,7 @@ async function sealAll(v, s, a){
   return out;
 }
 let SYNCING = false;
-async function mutate(fn, msg='Store Hub: изменения'){
+async function mutate(fn, msg='Shopify Desk: изменения'){
   const token = ghToken();
   if(!token){ fn(S, A); await saveLocalEdits(); return 'local'; }
   SYNCING = true; setSync('busy');
@@ -496,11 +496,11 @@ function setSync(st){
 function syncDialog(){
   const on=!!ghToken();
   if(on) return modal('Синхронизация включена', `<p class="small">Все изменения (оплаты, расходы, события, пароли, чек-лист) сразу сохраняются для всех: у Ханы и у тебя они появятся в течение пары минут.</p>`,
-    [['Отключить', async()=>{ if(!confirm('Отключить синхронизацию? Изменения снова будут сохраняться только на этом устройстве.')) return false; await mutate((s,a)=>{ a.settings={...(a.settings||{}), ghToken:''}; }, 'Store Hub: отключение синхронизации'); setSync(); }], ['Закрыть', true, 'primary']]);
+    [['Отключить', async()=>{ if(!confirm('Отключить синхронизацию? Изменения снова будут сохраняться только на этом устройстве.')) return false; await mutate((s,a)=>{ a.settings={...(a.settings||{}), ghToken:''}; }, 'Shopify Desk: отключение синхронизации'); setSync(); }], ['Закрыть', true, 'primary']]);
   modal('Включить синхронизацию', `<p class="small">Один раз нужен ключ доступа GitHub — тогда всё, что вы отмечаете в приложении, сразу видно у всех.</p>
     <ol class="small" style="margin:0;padding-left:18px;display:flex;flex-direction:column;gap:5px">
     <li>Открой <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">создание ключа на GitHub</a> (аккаунт baHanaShopify).</li>
-    <li>Token name: <b>Store Hub</b>, Expiration: <b>No expiration</b> (или 1 год).</li>
+    <li>Token name: <b>Shopify Desk</b>, Expiration: <b>No expiration</b> (или 1 год).</li>
     <li>Repository access: <b>Only select repositories</b> → <b>store-hub</b>.</li>
     <li>Permissions → Repository permissions → <b>Contents: Read and write</b>.</li>
     <li>Generate token, скопируй и вставь сюда.</li></ol>
@@ -510,7 +510,7 @@ function syncDialog(){
       const t=$('#ghTok').value.trim(); if(!t){ toast('Вставьте ключ'); return false; }
       try{ await ghGetVault(t); }catch(e){ toast('Ключ не подошёл: проверьте доступ к store-hub и Contents: Read and write'); return false; }
       A.settings={...(A.settings||{}), ghToken:t};
-      const r = await mutate((s,a)=>{ a.settings={...(a.settings||{}), ghToken:t}; const ed=localEditsCache; if(ed){ if(ed.vault) a.vault=ed.vault; if(ed.launch) a.launch=ed.launch; if(ed.events) s.events=ed.events; } }, 'Store Hub: включена синхронизация');
+      const r = await mutate((s,a)=>{ a.settings={...(a.settings||{}), ghToken:t}; const ed=localEditsCache; if(ed){ if(ed.vault) a.vault=ed.vault; if(ed.launch) a.launch=ed.launch; if(ed.events) s.events=ed.events; } }, 'Shopify Desk: включена синхронизация');
       if(r==='synced'){ toast('Синхронизация включена'); go(CUR); } else return false;
     }, 'primary']]);
 }
@@ -587,7 +587,7 @@ function aiContext(){
   }
   return JSON.stringify(ctx);
 }
-const AI_SYS = `Ты — помощник внутри приложения Store Hub команды, которая ведёт Shopify-магазины Brisenne, Oakweft и lonrae. Отвечай по-русски, очень коротко и по делу, обращайся на «ты». Используй ТОЛЬКО данные из контекста ниже; если ответа там нет — так и скажи и подскажи, в каком разделе посмотреть. Ничего не выдумывай: ни ссылок, ни сумм, ни дат. Время московское. Пароли ты не видишь — для них отправляй в раздел «Пароли».
+const AI_SYS = `Ты — помощник внутри приложения Shopify Desk команды, которая ведёт Shopify-магазины Brisenne, Oakweft и lonrae. Отвечай по-русски, очень коротко и по делу, обращайся на «ты». Используй ТОЛЬКО данные из контекста ниже; если ответа там нет — так и скажи и подскажи, в каком разделе посмотреть. Ничего не выдумывай: ни ссылок, ни сумм, ни дат. Время московское. Пароли ты не видишь — для них отправляй в раздел «Пароли».
 Отвечай строго одним JSON-объектом без пояснений вокруг:
 {"text":"ответ, можно с переносами строк","links":[{"title":"короткое название","url":"https://..."}],"tab":"id раздела приложения или null","go":true|false}
 links — только ссылки из контекста, которые помогут (0–4 шт.). tab — если ответ лучше смотреть в разделе приложения. go=true — если пользователь прямо просит открыть/перейти в раздел приложения.`;
@@ -645,7 +645,7 @@ function aiOpen(){
 }
 function aiKeyDialog(){
   modal('Помощник на Claude Haiku', `<p class="small">Помощнику нужен ключ Claude API — он оплачивается отдельно от подписки Claude, по факту использования (вопрос стоит доли цента).</p>
-  <ol class="small" style="margin:0;padding-left:18px;display:flex;flex-direction:column;gap:5px"><li>Открой <a href="https://platform.claude.com/settings/keys" target="_blank" rel="noopener">platform.claude.com → API keys</a>, войди и пополни баланс (Billing), например на $5.</li><li>Create Key → название «Store Hub» → скопируй ключ.</li><li>Вставь его сюда.</li></ol>
+  <ol class="small" style="margin:0;padding-left:18px;display:flex;flex-direction:column;gap:5px"><li>Открой <a href="https://platform.claude.com/settings/keys" target="_blank" rel="noopener">platform.claude.com → API keys</a>, войди и пополни баланс (Billing), например на $5.</li><li>Create Key → название «Shopify Desk» → скопируй ключ.</li><li>Вставь его сюда.</li></ol>
   <div class="field"><label>Ключ Claude API</label><input id="akey" type="password" placeholder="sk-ant-…" autocomplete="off"></div>
   <div class="small muted">Ключ хранится зашифрованным мастер-кодом. Пароли помощнику не передаются.</div>`,
   [ ...(aiKey()?[['Отключить', async()=>{ await mutate((s,a)=>{ a.settings={...(a.settings||{}), anthropicKey:''}; }, 'Помощник отключён'); $('#aiPanel')&&$('#aiPanel').remove(); }]]:[]), ['Отмена', true], ['Сохранить', async()=>{
@@ -800,7 +800,7 @@ function drawPanel(){
     (perm==='default' ? `<div style="padding:8px 10px 6px"><button class="btn primary sm" id="nperm" style="width:100%">${ic('bellon')} Включить уведомления на этом устройстве</button></div>` :
      perm==='granted' ? `<div class="small muted" style="padding:6px 10px 8px">Уведомления включены: придут, пока приложение открыто (можно свернуть).</div>` :
      perm==='denied' ? `<div class="small muted" style="padding:6px 10px 8px">Уведомления запрещены в настройках браузера для этого сайта.</div>` : '');
-  const b=$('#nperm'); if(b) b.onclick = async()=>{ await Notification.requestPermission(); drawPanel(); refreshReminders(); if(Notification.permission==='granted') notify('Store Hub','Уведомления включены'); };
+  const b=$('#nperm'); if(b) b.onclick = async()=>{ await Notification.requestPermission(); drawPanel(); refreshReminders(); if(Notification.permission==='granted') notify('Shopify Desk','Уведомления включены'); };
 }
 $('#bell').onclick = e => { e.stopPropagation(); const p=$('#npanel'); p.classList.toggle('hidden'); if(!p.classList.contains('hidden')) drawPanel(); };
 document.addEventListener('click', e => { const p=$('#npanel'); if(!p.classList.contains('hidden') && !e.target.closest('#npanel')) p.classList.add('hidden'); });
