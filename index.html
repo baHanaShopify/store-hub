@@ -42,6 +42,8 @@ input,select{font:inherit}
 .btn.primary:hover{background:#265a4b}
 .btn.block{width:100%;padding:12px;font-size:15px;margin-top:12px;border-radius:10px}
 .btn.sm{padding:4px 9px;font-size:12px}
+.remember{display:flex;align-items:center;justify-content:center;gap:7px;margin-top:12px;font-size:13px;color:var(--muted);cursor:pointer}
+.remember input{accent-color:var(--accent);width:15px;height:15px}
 .lock-err{color:var(--bad);margin-top:10px;font-size:13px}
 .lock-err:empty{display:none}
 
@@ -183,6 +185,7 @@ ul.rules li:before{content:"";flex:none;width:6px;height:6px;border-radius:50%;b
     <h1>Store Hub</h1>
     <p>Brisenne · Oakweft · lonrae</p>
     <input id="code" class="code-in" type="password" inputmode="text" placeholder="Код доступа" autocomplete="off" autofocus>
+    <label class="remember"><input type="checkbox" id="remember" checked> Запомнить на этом устройстве</label>
     <button class="btn primary block" id="unlockBtn" type="submit">Войти</button>
     <div class="lock-err" id="lockErr"></div>
   </form>
@@ -253,27 +256,54 @@ $('#lockForm').addEventListener('submit', async e => {
       return;
     }
     LS.set('hub.fails','{"n":0,"until":0}');
-    ROLE = payload.role; KEYS = payload;
-    S = await open(await aes(payload.staffKey,['decrypt']), VAULT.staff);
-    if(ROLE==='admin'){
-      A = await open(await aes(payload.adminKey,['decrypt']), VAULT.admin);
-      await loadLocalEdits();
-    }
     $('#code').value='';
-    $('#lock').classList.add('hidden'); $('#app').classList.remove('hidden');
-    $('#roleLbl').textContent = ROLE==='admin' ? 'Доступ: полный' : 'Доступ: сотрудник';
-    buildNav(); go(LS.get('hub.tab')||'today'); armIdle();
+    if($('#remember').checked) await rememberSave(payload);
+    await enter(payload);
   }catch(ex){ err.textContent = ex.message || 'Ошибка'; }
   finally{ $('#unlockBtn').disabled=false; $('#unlockBtn').textContent='Войти'; }
 });
+
+async function enter(payload){
+  ROLE = payload.role; KEYS = payload;
+  S = await open(await aes(payload.staffKey,['decrypt']), VAULT.staff);
+  if(ROLE==='admin'){
+    A = await open(await aes(payload.adminKey,['decrypt']), VAULT.admin);
+    await loadLocalEdits();
+  }
+  $('#lock').classList.add('hidden'); $('#app').classList.remove('hidden');
+  $('#roleLbl').textContent = (ROLE==='admin' ? 'Доступ: полный' : 'Доступ: сотрудник') + (REMEMBERED?' · запомнено':'');
+  $('#btnLock').textContent = REMEMBERED ? '⎋ Выйти на этом устройстве' : '🔒 Заблокировать';
+  buildNav(); go(LS.get('hub.tab')||'today'); armIdle();
+}
+
+/* ===== «Запомнить на этом устройстве»: ключи хранятся под неизвлекаемым ключом браузера ===== */
+let REMEMBERED=false;
+function idb(){ return new Promise((res,rej)=>{ const r=indexedDB.open('storehub',1); r.onupgradeneeded=()=>r.result.createObjectStore('kv'); r.onsuccess=()=>res(r.result); r.onerror=()=>rej(r.error); }); }
+async function idbOp(mode, fn){ const db=await idb(); return new Promise((res,rej)=>{ const tx=db.transaction('kv',mode); const st=tx.objectStore('kv'); const q=fn(st); tx.oncomplete=()=>res(q&&q.result); tx.onerror=()=>rej(tx.error); }); }
+async function rememberSave(payload){
+  try{
+    const dk = await crypto.subtle.generateKey({name:'AES-GCM', length:256}, false, ['encrypt','decrypt']);
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const ct = await crypto.subtle.encrypt({name:'AES-GCM', iv}, dk, te.encode(JSON.stringify(payload)));
+    await idbOp('readwrite', st=>st.put({dk, iv, ct}, 'session'));
+    REMEMBERED=true;
+  }catch(e){ REMEMBERED=false; }
+}
+async function rememberLoad(){
+  try{
+    const rec = await idbOp('readonly', st=>st.get('session')); if(!rec) return null;
+    return JSON.parse(td.decode(await crypto.subtle.decrypt({name:'AES-GCM', iv:rec.iv}, rec.dk, rec.ct)));
+  }catch(e){ return null; }
+}
+async function rememberClear(){ try{ await idbOp('readwrite', st=>st.delete('session')); }catch(e){} REMEMBERED=false; }
 
 function lock(){
   ROLE=S=A=KEYS=null; DIRTY=false; $('#view').innerHTML=''; $('#nav').innerHTML='';
   $('#app').classList.add('hidden'); $('#lock').classList.remove('hidden'); $('#code').focus();
   document.querySelectorAll('.modal-bg').forEach(m=>m.remove());
 }
-$('#btnLock').onclick = lock;
-let idleT; function armIdle(){ clearTimeout(idleT); if(ROLE) idleT = setTimeout(()=>{ lock(); }, 10*60*1000); }
+$('#btnLock').onclick = async () => { if(REMEMBERED){ if(!confirm('Выйти на этом устройстве? Потом понадобится снова ввести код.')) return; await rememberClear(); } lock(); };
+let idleT; function armIdle(){ clearTimeout(idleT); if(ROLE && !REMEMBERED) idleT = setTimeout(()=>{ lock(); }, 10*60*1000); }
 ['click','keydown','mousemove','touchstart'].forEach(ev=>addEventListener(ev, armIdle, {passive:true}));
 
 /* ===== Локальные правки (пароли, чек-лист) — хранятся зашифрованными ===== */
@@ -306,7 +336,7 @@ const TABS = [
   ['mail','✉','Почты и Workspace','admin'], ['env','⌘','Окружение и прокси','admin'], ['vault','🔑','Пароли','admin'],
   ['finance','$','Финансы','admin'], ['company','§','Данные компании','admin'],
   ['kfb','¥','Kungfubuy','all'], ['listing','✎','Листинг товаров','all'], ['gmc','G','GMC и реклама','admin'],
-  ['training','▶','Обучение','all'], ['social','♥','Соцсети','admin'], ['launch','✓','Запуск магазина','admin'],
+  ['comp','⌕','Конкуренты','all'], ['training','▶','Обучение','all'], ['social','♥','Соцсети','admin'], ['launch','✓','Запуск магазина','admin'],
 ];
 const allowed = t => t[3]==='all' || ROLE==='admin';
 function buildNav(){
@@ -365,7 +395,9 @@ VIEWS.today = () => {
     h += `<div class="sec">Платежи на 2 недели</div><div class="tbl"><table><tr><th>Дата</th><th>Когда</th><th>Сервис</th><th>За что</th><th class="num">Сумма</th></tr>`+
       (soon.length? soon.map(p=>`<tr><td>${fmtD(p.date)}</td><td class="days ${daysCls(p.days)}">${daysTxt(p.days)}</td><td><b>${esc(p.service)}</b></td><td>${esc(p.what)}${p.note?`<div class="small muted">${esc(p.note)}</div>`:''}</td><td class="num">${money(p.sum)}</td></tr>`).join('') : `<tr><td colspan="5" class="empty">В ближайшие 2 недели платежей нет</td></tr>`) + `</table></div>`;
   }
-  h += `<div class="sec">Магазины</div><div class="grid g3">` + S.stores.map(s=>`<div class="card store-card"><div class="top"><div><div class="nm">${esc(s.name)}</div><div class="tg">${esc(s.tag)}</div></div></div><div class="pills">${s.status.map(x=>pill(x[0],x[1])).join('')}</div><div class="btnrow"><a class="btn sm" href="${s.admin}" target="_blank" rel="noopener">Админка ↗</a><a class="btn sm" href="${s.site}" target="_blank" rel="noopener">Сайт ↗</a></div></div>`).join('') + `</div>`;
+  h += `<div class="sec">Магазины</div><div class="grid g3">` + S.stores.map(s=>`<div class="card store-card"><div class="top"><div><div class="nm">${esc(s.name)}</div><div class="tg">${esc(s.tag)}</div></div></div><div class="pills">${s.status.map(x=>pill(x[0],x[1])).join('')}</div><div class="btnrow"><a class="btn sm" href="${s.admin}" target="_blank" rel="noopener">Админка ↗</a><a class="btn sm" href="${s.site}" target="_blank" rel="noopener">Сайт ↗</a><a class="btn sm" href="${s.launch}" target="_blank" rel="noopener">Launch Table ↗</a></div></div>`).join('') + `</div>`;
+  const fresh = driveAll().filter(l => (today0() - new Date(l[0]+'T00:00:00'))/864e5 <= 7);
+  if(fresh.length) h += `<div class="sec">Новое на Диске за неделю</div>${driveBlock(fresh)}`;
   h += `<div class="sec">Частые ссылки</div><div class="links">` +
     [['Shopify Admin','https://admin.shopify.com','Все магазины'],['Kungfubuy','https://kungfubuy.com','Поставщик'],['Уроки на Диске',S.training.root[1],'Видео для сотрудников'],
      ...(ROLE==='admin'?[['Dev Dashboard','https://dev.shopify.com/dashboard','Вход через collab'],['Google Workspace Admin','https://admin.google.com','Почты'],['MyPrivateProxy','https://www.myprivateproxy.net','Прокси']]:[['Автоматизация Shopify',S.listing.docs[0][1],'Боты и промпты'],['Claude','https://claude.ai','Карточки через коннектор'],['Сервисы и платформы',S.training.docs[0][1],'Все сервисы']])
@@ -377,6 +409,9 @@ bind.today = () => {
   S.stores.forEach(s=>{ idx.push([s.name+' — админка', s.admin, 'Магазин']); idx.push([s.name+' — сайт', s.site, 'Магазин']); idx.push([s.name+' — Instagram', s.instagram,'Магазин']); });
   S.links.forEach(g=>g.items.forEach(i=>idx.push([i[0],i[1],g.group+' · '+i[2]])));
   S.training.lessons.forEach(l=>idx.push([`Урок ${l[0]}. ${l[1]}`, l[2], 'Обучение']));
+  S.stores.forEach(s=>idx.push([s.name+' — Launch Table', s.launch, 'Таблица товаров']));
+  driveAll().forEach(l=>idx.push([l[2], l[3], 'Google Диск · '+l[1]]));
+  S.competitors.forEach(c=>idx.push([c.d, c.u, 'Конкурент · '+c.src]));
   S.training.docs.concat(S.listing.docs).forEach(d=>idx.push([d[0],d[1],d[2]]));
   if(A){ A.links.forEach(g=>g.items.forEach(i=>idx.push([i[0],i[1],g.group+' · '+i[2]]))); A.vault.forEach(v=>v.url&&idx.push([v.name, v.url, 'Пароли · '+v.cat])); }
   const q=$('#q'), box=$('#sres'), body=$('#todayBody');
@@ -392,13 +427,16 @@ bind.today = () => {
 
 VIEWS.stores = () => head('Магазины', 'Основные данные и ссылки по каждому магазину') + `<div class="grid g3">` + S.stores.map(s=>{
   const sec = A ? A.storeSecrets[s.key] : [];
-  const rows = [['Сайт', `<a href="${s.site}" target="_blank" rel="noopener">${s.site.replace('https://','')}</a>`, ''], ['Админка', `<a href="${s.admin}" target="_blank" rel="noopener">${s.handle}</a>`, copyBtn(s.handle)], ['Рынок', esc(s.market), ''], ['Валюта', esc(s.currency), ''],
+  const rows = [['Сайт', `<a href="${s.site}" target="_blank" rel="noopener">${s.site.replace('https://','')}</a>`, ''], ['Админка', `<a href="${s.admin}" target="_blank" rel="noopener">${s.handle}</a>`, copyBtn(s.handle)], ['Launch Table', `<a href="${s.launch}" target="_blank" rel="noopener">Таблица товаров ↗</a>`, ''], ['Рынок', esc(s.market), ''], ['Валюта', esc(s.currency), ''],
     ['Почта', `<a href="mailto:${s.email}">${s.email}</a>`, copyBtn(s.email)], ['Instagram', `<a href="${s.instagram}" target="_blank" rel="noopener">@${s.instagram.split('/').filter(Boolean).pop()}</a>`, ''],
     ...sec.map(x=>[esc(x[0]), esc(x[1]), /@|^\d+$/.test(x[1])?copyBtn(x[1]):''])];
   return `<div class="card store-card"><div class="top"><div><div class="nm">${esc(s.name)}</div><div class="tg">${esc(s.tag)}</div></div></div><div class="pills" style="margin-bottom:12px">${s.status.map(x=>pill(x[0],x[1])).join('')}</div><dl class="kv">${rows.map(r=>`<dt>${r[0]}</dt><dd>${r[1]}</dd><span>${r[2]}</span>`).join('')}</dl><div class="note">${esc(s.note)}</div></div>`;
 }).join('') + `</div>`;
 
+const driveAll = () => [...(S.driveLinks||[]), ...((A&&A.driveLinks)||[])].sort((a,b)=>b[0].localeCompare(a[0]));
+const driveBlock = (list) => list.length ? `<div class="links">${list.map(l=>`<a class="lk" href="${esc(l[3])}" target="_blank" rel="noopener noreferrer"><b>${esc(l[2])}</b><span>${esc(l[1])} · ${fmtD(new Date(l[0]+'T00:00:00'))}${l[4]?' · '+esc(l[4]):''}</span></a>`).join('')}</div>` : '';
 VIEWS.links = () => head('Быстрые входы','Все рабочие сервисы — открываются в браузере') +
+  (driveAll().length ? `<div class="sec">Важные ссылки с Google Диска</div>${driveBlock(driveAll())}` : '') +
   (A ? A.links.map(g=>`<div class="sec">${esc(g.group)}</div><div class="links">${g.items.map(i=>link(...i)).join('')}</div>`).join('') : '') +
   S.links.map(g=>`<div class="sec">${esc(g.group)}</div><div class="links">${g.items.map(i=>link(...i)).join('')}</div>`).join('');
 
@@ -495,6 +533,7 @@ bind.kfb = () => {
 
 VIEWS.listing = () => head('Листинг товаров','Стандарты карточек для всех трёх магазинов') +
   `<div class="card"><dl class="rule-t">${S.listing.rules.map(r=>`<dt>${esc(r[0])}</dt><dd>${esc(r[1])}</dd>`).join('')}</dl></div>
+  <div class="sec">Launch Tables — товары магазинов</div><div class="links">${S.stores.map(s=>link(s.name+' Product Launch Sheet', s.launch, 'Таблица запуска товаров')).join('')}</div>
   <div class="sec">Боты, промпты и настройки</div><div class="links">${S.listing.docs.map(d=>link(...d)).join('')}</div>`;
 
 VIEWS.gmc = () => head('GMC и реклама','Правила Merchant Center и порядок запуска Google Ads') +
@@ -503,6 +542,26 @@ VIEWS.gmc = () => head('GMC и реклама','Правила Merchant Center �
   <div class="card"><h3>Запуск Google Ads</h3><ul class="rules">${A.gmc.ads.map(r=>`<li>${esc(r)}</li>`).join('')}</ul>
   <div class="btnrow"><a class="btn sm" href="https://merchants.google.com" target="_blank" rel="noopener">GMC ↗</a><a class="btn sm" href="https://ads.google.com" target="_blank" rel="noopener">Google Ads ↗</a><a class="btn sm" href="${S.training.docs[2][1]}" target="_blank" rel="noopener">GMC checklist ↗</a></div></div></div>
   <div class="note">GMC и Google Ads открывать только в профиле AdsPower с гонконгским прокси.</div>`;
+
+let compQ='', compSrc='Все';
+VIEWS.comp = () => {
+  const srcs = ['Все','lonrae (IE)','Brisenne/Oakweft (UK)'];
+  return head('Конкуренты', `${S.competitors.length} дропшип-магазинов, которые прошли проверку`, `<div class="search"><input id="cq" placeholder="Название или сайт .com" value="${esc(compQ)}"></div>`) +
+  `<div class="tabs" id="cSrc">${srcs.map(x=>`<button class="${x===compSrc?'on':''}" data-s="${esc(x)}">${esc(x)}</button>`).join('')}</div>
+  <div class="tbl"><table id="cTbl"><thead><tr><th>Магазин</th><th>Ниша</th><th>Трафик</th><th>Рынок</th><th>Подбирали для</th><th>Заметки</th></tr></thead><tbody></tbody></table></div>
+  <div class="note">Полные таблицы с проверкой (реклама, фото, каталог): ${S.competitorSources.map(x=>`<a href="${x[1]}" target="_blank" rel="noopener">${esc(x[0])}</a>`).join(' · ')}</div>`;
+};
+bind.comp = () => {
+  const name = d => d.replace(/^www\./,'').replace(/\.(com|co\.uk|co|de|fr|nl|pl|se|it|ch|shop|uk|dk)$/,'').replace(/[-.]/g,' ');
+  const draw = () => {
+    const q = compQ.trim().toLowerCase().replace(/\s+/g,'');
+    const rows = S.competitors.filter(c => (compSrc==='Все' || c.src.includes(compSrc)) && (!q || (c.d+name(c.d)+c.note).toLowerCase().replace(/\s+/g,'').includes(q)));
+    $('#cTbl tbody').innerHTML = rows.length ? rows.map(c=>`<tr><td style="white-space:nowrap"><a href="${esc(c.u)}" target="_blank" rel="noopener noreferrer"><b>${esc(c.d)}</b></a>${copyBtn(c.d)}</td><td class="small">${esc(c.niche)}</td><td class="small" style="white-space:nowrap">${esc(c.traffic)}</td><td class="small">${esc(c.market)}</td><td class="small">${esc(c.src)}</td><td class="small">${esc(c.note)}</td></tr>`).join('') : `<tr><td colspan="6" class="empty">Ничего не найдено</td></tr>`;
+  };
+  $('#cq').oninput = e => { compQ = e.target.value; draw(); };
+  $('#cSrc').onclick = e => { const b=e.target.closest('button'); if(b){ compSrc=b.dataset.s; document.querySelectorAll('#cSrc button').forEach(x=>x.classList.toggle('on',x===b)); draw(); } };
+  draw();
+};
 
 VIEWS.training = () => head('Обучение','Видеоуроки для сотрудников и материалы', `<a class="btn" href="${S.training.root[1]}" target="_blank" rel="noopener">Папка с уроками ↗</a>`) +
   `<div class="grid g2">${S.training.lessons.map(l=>`<a class="lesson" href="${l[2]}" target="_blank" rel="noopener"><span class="n">${l[0]}</span><span>${esc(l[1])}</span></a>`).join('')}</div>
@@ -538,7 +597,11 @@ let deferred=null;
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferred=e; $('#btnInstall').classList.remove('hidden'); });
 $('#btnInstall').onclick = async () => { if(!deferred) return; deferred.prompt(); await deferred.userChoice; deferred=null; $('#btnInstall').classList.add('hidden'); };
 if('serviceWorker' in navigator && location.protocol==='https:') navigator.serviceWorker.register('sw.js');
-loadVault().then(v=>VAULT=v).catch(()=>{});
+(async()=>{
+  try{ VAULT = await loadVault(); }catch(e){ return; }
+  const p = await rememberLoad();
+  if(p){ REMEMBERED=true; try{ await enter(p); }catch(e){ await rememberClear(); lock(); } }
+})();
 </script>
 </body>
 </html>

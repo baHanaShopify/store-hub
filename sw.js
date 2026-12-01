@@ -1,4 +1,4 @@
-// Store Hub service worker. Версия: 2026-12-01T07:40:54.877Z
+// Store Hub service worker. Версия: 2026-12-01T07:51:14.487Z
 const CACHE = 'hub-__VERSION__';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
