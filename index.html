@@ -36,6 +36,9 @@ input,select,textarea{font:inherit;color:inherit}
 svg.i{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 
 /* ---------- Вход ---------- */
+#splash{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:var(--bg);z-index:5}
+#splash .logo{margin:0;animation:pulse 1.2s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.55}}
 #lock{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:radial-gradient(1200px 600px at 20% 0%,#2b7a66 0%,#163f35 45%,#0f2a23 100%);padding:24px}
 .lock-card{width:100%;max-width:380px;background:#fff;border-radius:20px;padding:36px 30px 30px;box-shadow:0 30px 80px rgba(0,0,0,.35);text-align:center}
 .logo{width:56px;height:56px;border-radius:16px;background:linear-gradient(145deg,#2b7a66,#163f35);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:19px;margin:0 auto 16px;letter-spacing:.5px}
@@ -260,7 +263,8 @@ ul.rules li:before{content:"";flex:none;width:6px;height:6px;border-radius:50%;b
 </head>
 <body>
 
-<div id="lock">
+<div id="splash"><div class="logo">SH</div></div>
+<div id="lock" class="hidden">
   <form class="lock-card" id="lockForm" autocomplete="off">
     <div class="logo">SH</div>
     <h1>Store Hub</h1>
@@ -940,19 +944,25 @@ $('#btnInstall').onclick = async () => { if(!deferred) return; deferred.prompt()
 if('serviceWorker' in navigator && location.protocol==='https:'){
   const hadCtrl = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.register('sw.js', {updateViaCache:'none'}).then(reg=>{ setInterval(()=>reg.update().catch(()=>{}), 5*60000); });
-  navigator.serviceWorker.addEventListener('controllerchange', ()=>{ if(hadCtrl) location.reload(); });
+  navigator.serviceWorker.addEventListener('controllerchange', ()=>{ if(!hadCtrl) return; const tryReload=()=>{ const busy=document.querySelector('.modal-bg') || ['INPUT','TEXTAREA','SELECT'].includes((document.activeElement||{}).tagName) || !$('#lock').classList.contains('hidden'); if(busy) return setTimeout(tryReload, 15000); if(document.visibilityState==='hidden'){ location.reload(); } else { document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState==='hidden') location.reload(); }, {once:true}); } }; tryReload(); });
 }
 async function checkData(){
   try{
     const r = await fetch('vault.json', {cache:'no-store'}); if(!r.ok) return; const v = await r.json();
+    if(document.querySelector('.modal-bg')) return;
     if(VAULT && v.updated !== VAULT.updated){ VAULT = v; LS.set('hub.vault', JSON.stringify(v)); if(KEYS){ const t=CUR; await enter(KEYS); go(t); toast('Данные обновлены'); } }
   }catch(e){}
 }
 setInterval(checkData, 5*60000); addEventListener('focus', checkData);
 (async()=>{
-  try{ VAULT = await loadVault(); }catch(e){ return; }
-  const p = await rememberLoad();
-  if(p){ REMEMBERED=true; try{ await enter(p); }catch(e){ await rememberClear(); lock(); } }
+  // Быстрый старт: сначала сохранённые данные, свежие подтягиваются в фоне — без мигания экрана входа
+  const cached = LS.get('hub.vault');
+  try{ VAULT = cached ? JSON.parse(cached) : await loadVault(); }catch(e){ try{ VAULT = await loadVault(); }catch(_){ } }
+  const p = VAULT ? await rememberLoad() : null;
+  if(p){ REMEMBERED=true; try{ await enter(p); }catch(e){ await rememberClear(); p0(); } } else p0();
+  $('#splash').remove();
+  if(cached) checkData();
+  function p0(){ $('#app').classList.add('hidden'); $('#lock').classList.remove('hidden'); $('#code').focus(); }
 })();
 </script>
 </body>
