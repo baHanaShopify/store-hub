@@ -236,6 +236,26 @@ ul.rules li:before{content:"";flex:none;width:6px;height:6px;border-radius:50%;b
 .ag span{font-size:12.5px;color:var(--muted)}
 .ag .x{margin-left:auto;align-self:flex-start}
 
+
+/* ---------- Помощник ---------- */
+.aifab{position:fixed;right:24px;bottom:24px;z-index:35;display:flex;align-items:center;gap:8px;padding:12px 18px;border:0;border-radius:99px;background:linear-gradient(150deg,#1f6f5c,#174f42);color:#fff;font-weight:600;font-size:14px;box-shadow:0 10px 30px rgba(23,79,66,.35)}
+.aifab:hover{filter:brightness(1.08)}
+.aipanel{position:fixed;right:24px;bottom:84px;z-index:36;width:390px;height:min(580px,calc(100vh - 120px));background:#fff;border:1px solid var(--line);border-radius:18px;box-shadow:0 24px 60px rgba(16,24,20,.18);display:flex;flex-direction:column;overflow:hidden}
+.aihead{display:flex;justify-content:space-between;align-items:center;padding:14px 16px;border-bottom:1px solid var(--line)}
+.aihead b{display:block;font-size:15px} .aihead span{font-size:12px;color:var(--muted)}
+.ailog{flex:1;overflow:auto;padding:14px;display:flex;flex-direction:column;gap:10px;background:#fbfbfa}
+.msg{max-width:88%;padding:10px 13px;border-radius:14px;font-size:13.5px;line-height:1.45}
+.msg.me{align-self:flex-end;background:var(--accent);color:#fff;border-bottom-right-radius:5px}
+.msg.bot{align-self:flex-start;background:#fff;border:1px solid var(--line);border-bottom-left-radius:5px}
+.mlinks{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.aichips{display:flex;gap:6px;overflow-x:auto;padding:8px 12px 0}
+.aichips .pill{cursor:pointer;border:0;flex:none} .aichips .pill:before{display:none}
+.aiform{display:flex;gap:8px;padding:12px}
+.aiform input{flex:1;padding:10px 12px;border:1px solid var(--line);border-radius:12px;outline:none}
+.aiform input:focus{border-color:var(--accent);box-shadow:0 0 0 4px var(--accent-soft)}
+.dots{display:inline-flex;gap:4px} .dots i{width:6px;height:6px;border-radius:50%;background:#b9babd;animation:pulse 1s infinite} .dots i:nth-child(2){animation-delay:.15s} .dots i:nth-child(3){animation-delay:.3s}
+@media (max-width:720px){ .aipanel{right:8px;left:8px;width:auto;bottom:76px} .aifab{right:14px;bottom:14px} .aifab span{display:none} }
+
 @media (max-width:1000px){
   .g3,.links{grid-template-columns:repeat(2,minmax(0,1fr))}
   .focus{grid-template-columns:1fr 1fr} .focus .hero{grid-column:1/-1}
@@ -297,6 +317,7 @@ ul.rules li:before{content:"";flex:none;width:6px;height:6px;border-radius:50%;b
     <div class="wrap" id="view"></div>
   </main>
 </div>
+<button class="aifab hidden" id="aiFab" title="Помощник"><svg class="i" viewBox="0 0 24 24"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg><span>Помощник</span></button>
 <div id="toast"></div>
 
 <script>
@@ -367,6 +388,7 @@ async function enter(payload){
   $('#roleLbl').textContent = (ROLE==='admin' ? 'Доступ: полный' : 'Доступ: сотрудник') + (REMEMBERED?' · запомнено':'');
   $('#btnLock').innerHTML = ic('out')+'<span>Выйти</span>';
   startClock(); refreshReminders(); setSync(); $('#btnSync').onclick = syncDialog;
+  $('#aiFab').classList.remove('hidden'); $('#aiFab').onclick = aiOpen;
   buildNav(); go(LS.get('hub.tab')||'today'); armIdle();
 }
 
@@ -392,6 +414,7 @@ async function rememberLoad(){
 async function rememberClear(){ try{ await idbOp('readwrite', st=>st.delete('session')); }catch(e){} REMEMBERED=false; }
 
 function lock(){
+  $('#aiFab').classList.add('hidden'); $('#aiPanel') && $('#aiPanel').remove(); AI_LOG=[]; AI_HIST=[];
   ROLE=S=A=KEYS=null; DIRTY=false; $('#view').innerHTML=''; $('#nav').innerHTML='';
   $('#app').classList.add('hidden'); $('#lock').classList.remove('hidden'); $('#code').focus();
   document.querySelectorAll('.modal-bg').forEach(m=>m.remove());
@@ -532,6 +555,108 @@ document.addEventListener('click', e=>{
   const im=e.target.closest('[data-img]'); if(im && A){ const ex=A.finance.expenses[+im.dataset.img]; if(ex && ex[4] && ex[4].img) showImg(ex[4].img); }
 });
 
+/* =================== Помощник (Claude Haiku) =================== */
+const AI_MODEL = 'claude-haiku-5-5';
+const aiKey = () => A && A.settings && A.settings.anthropicKey;
+let AI_HIST = [];
+function aiContext(){
+  const t=today0(), m=mskParts();
+  const ctx = {
+    now_msk: `${ymd(t)} ${String(m.h).padStart(2,'0')}:${String(m.min).padStart(2,'0')} (${t.toLocaleDateString('ru-RU',{weekday:'long'})})`,
+    role: ROLE==='admin'?'полный доступ':'сотрудник',
+    tabs: TABS.filter(x=>x[0]!=='g' && allowed(x)).map(x=>({id:x[0], name:x[2]})),
+    stores: S.stores.map(s=>({name:s.name, tag:s.tag, site:s.site, admin:s.admin, launch_table:s.launch, email:s.email, instagram:s.instagram, market:s.market, currency:s.currency, status:s.status.map(x=>x[1]).join(', '), details: A?Object.fromEntries((A.storeSecrets[s.key]||[])):undefined})),
+    calls: 'Созвоны команды каждый вторник и пятницу 13:00–15:00 МСК',
+    events_next_60_days: eventsIn(t, addDays(t,60)).filter(e=>e.kind!=='call').map(e=>({date:ymd(e.date), time:e.time||'', type:KIND[e.kind][0], title:e.title, note:e.sub})),
+    links: [...(A?A.links:[]), ...S.links].map(g=>({group:g.group, items:g.items.map(i=>({name:i[0], url:i[1], about:i[2]}))})),
+    drive_links: driveAll().map(l=>({date:l[0], store:l[1], title:l[2], url:l[3]})),
+    lessons: S.training.lessons.map(l=>({n:l[0], title:l[1], url:l[2]})), lessons_folder:S.training.root[1],
+    docs: [...S.training.docs, ...S.listing.docs].map(d=>({title:d[0], url:d[1]})),
+    listing_rules: S.listing.rules.map(r=>r[0]+': '+r[1]),
+    kungfubuy: S.kungfubuy.facts.map(f=>f[0]+': '+f[1]).concat(['Ссылка: '+S.kungfubuy.link]),
+    competitors: S.competitors.map(c=>`${c.d} | ${c.src} | ${c.niche} | ${c.traffic}`),
+  };
+  if(A){
+    ctx.payments = payments().map(p=>({date:ymd(p.date), service:p.service, what:p.what, usd:p.sum, period:PER[p.per][0], method:p.method, note:p.note, paid:isPaid(p)}));
+    ctx.expenses = A.finance.expenses.map(e=>({date:e[0], service:e[1], what:e[2], usd:e[3]}));
+    ctx.ads_topups = A.finance.ads; ctx.workspace_emails = A.workspace.map(w=>({email:w[0], where:w[1], about:w[2]}));
+    ctx.company = Object.fromEntries(A.company); ctx.gmc_rules=A.gmc.rules; ctx.ads_steps=A.gmc.ads; ctx.gmc_status=A.gmc.status;
+    ctx.environment = {rules:A.env.rules, map:A.env.map, proxy_plans:A.env.plans};
+    ctx.passwords_tab_has = A.vault.map(v=>v.name); // только названия, сами пароли не передаются
+    ctx.social = A.social;
+  }
+  return JSON.stringify(ctx);
+}
+const AI_SYS = `Ты — помощник внутри приложения Store Hub команды, которая ведёт Shopify-магазины Brisenne, Oakweft и lonrae. Отвечай по-русски, очень коротко и по делу, обращайся на «ты». Используй ТОЛЬКО данные из контекста ниже; если ответа там нет — так и скажи и подскажи, в каком разделе посмотреть. Ничего не выдумывай: ни ссылок, ни сумм, ни дат. Время московское. Пароли ты не видишь — для них отправляй в раздел «Пароли».
+Отвечай строго одним JSON-объектом без пояснений вокруг:
+{"text":"ответ, можно с переносами строк","links":[{"title":"короткое название","url":"https://..."}],"tab":"id раздела приложения или null","go":true|false}
+links — только ссылки из контекста, которые помогут (0–4 шт.). tab — если ответ лучше смотреть в разделе приложения. go=true — если пользователь прямо просит открыть/перейти в раздел приложения.`;
+async function aiAsk(q){
+  const key = aiKey();
+  if(!key) return localAnswer(q);
+  AI_HIST.push({role:'user', content:q}); AI_HIST = AI_HIST.slice(-10);
+  const r = await fetch('https://api.anthropic.com/v1/messages', {method:'POST', headers:{'content-type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
+    body: JSON.stringify({model:AI_MODEL, max_tokens:700, system:[{type:'text', text:AI_SYS},{type:'text', text:'КОНТЕКСТ:\n'+aiContext(), cache_control:{type:'ephemeral'}}], messages:AI_HIST})});
+  if(!r.ok){ AI_HIST.pop(); const t=await r.text(); throw new Error(r.status===401?'Ключ API не подошёл':r.status===429?'Слишком много запросов, попробуй через минуту':r.status===400&&/credit/i.test(t)?'На балансе API закончились деньги':'Ошибка API '+r.status); }
+  const j = await r.json(); const raw = (j.content||[]).map(c=>c.text||'').join('');
+  AI_HIST.push({role:'assistant', content:raw});
+  try{ const m = raw.match(/\{[\s\S]*\}/); return JSON.parse(m?m[0]:raw); }catch(e){ return {text:raw, links:[]}; }
+}
+function localAnswer(q){
+  const s=q.toLowerCase(), idx=[];
+  S.stores.forEach(st=>{ idx.push([st.name+' админка', st.admin, st.name+' — админка']); idx.push([st.name+' сайт', st.site, st.name+' — сайт']); idx.push([st.name+' Launch Table товары таблица', st.launch, st.name+' — Launch Table']); idx.push([st.name+' instagram', st.instagram, st.name+' — Instagram']); });
+  [...(A?A.links:[]), ...S.links].forEach(g=>g.items.forEach(i=>idx.push([i[0]+' '+i[2]+' '+g.group, i[1], i[0]])));
+  S.training.lessons.forEach(l=>idx.push(['урок '+l[1], l[2], 'Урок '+l[0]+'. '+l[1]]));
+  S.competitors.forEach(c=>idx.push([c.d+' конкурент', c.u, c.d]));
+  const words = s.split(/[^a-zа-яё0-9.]+/i).filter(w=>w.length>2);
+  const scored = idx.map(i=>[words.filter(w=>i[0].toLowerCase().includes(w)).length, i]).filter(x=>x[0]>0).sort((a,b)=>b[0]-a[0]).slice(0,4);
+  let text = scored.length ? 'Вот что нашлось:' : 'Не нашла по этому запросу. Попробуй другие слова или загляни в «Быстрые входы».';
+  if(A && /плат[её]ж|оплат|списан/.test(s)){ const p=payments().filter(x=>!isPaid(x))[0]; if(p) text = `Ближайший платёж: ${p.service} — ${money(p.sum)}, ${fmtDay(p.date)} (${p.what}).`; }
+  if(/созвон/.test(s)){ const nc=nextCall(); text=`Ближайший созвон: ${nc.i===0?'сегодня':nc.i===1?'завтра':fmtDay(nc.date)} в 13:00 МСК.`; }
+  return {text: text + (ROLE==='admin'?'\n\nЭто быстрый поиск без ИИ. Чтобы помощник понимал любые вопросы, подключи ключ Claude API (кнопка ⚙ вверху панели).':''), links: scored.map(x=>({title:x[1][2]||x[1][0], url:x[1][1]})), tab:null};
+}
+function aiRender(){
+  const box=$('#aiLog'); if(!box) return;
+  box.innerHTML = AI_LOG.map(m=> m.who==='me' ? `<div class="msg me">${esc(m.text)}</div>` :
+    `<div class="msg bot">${m.wait?'<span class="dots"><i></i><i></i><i></i></span>':esc(m.text||'').replace(/\n/g,'<br>')}${(m.links||[]).length?`<div class="mlinks">${m.links.map(l=>`<a class="btn sm" href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">${esc(l.title)} ↗</a>`).join('')}</div>`:''}${m.tab&&TABS.find(x=>x[0]===m.tab&&x[0]!=='g'&&allowed(x))?`<div class="mlinks"><button class="btn sm primary" data-gotab="${esc(m.tab)}">Открыть «${esc(TABS.find(x=>x[0]===m.tab)[2])}»</button></div>`:''}</div>`).join('');
+  box.scrollTop = box.scrollHeight;
+}
+let AI_LOG = [];
+function aiOpen(){
+  let p=$('#aiPanel');
+  if(p){ p.classList.toggle('hidden'); if(!p.classList.contains('hidden')) $('#aiIn').focus(); return; }
+  p=document.createElement('div'); p.id='aiPanel'; p.className='aipanel';
+  p.innerHTML = `<div class="aihead"><div><b>Помощник</b><span>${aiKey()?'Claude Haiku · знает всё в приложении':'Быстрый поиск'}</span></div><div style="display:flex;gap:4px">${ROLE==='admin'?`<button class="copy" id="aiSet" title="Ключ API">⚙</button>`:''}<button class="copy" id="aiX" title="Закрыть">✕</button></div></div>
+    <div class="ailog" id="aiLog"></div>
+    <div class="aichips">${['Когда следующий платёж?','Ссылка на админку Oakweft','Где Launch Table lonrae?','Сколько потратили за ноябрь?'].map(c=>`<button class="pill todo" data-chip="${c}">${c}</button>`).join('')}</div>
+    <form class="aiform" id="aiForm"><input id="aiIn" placeholder="Спроси что угодно…" autocomplete="off"><button class="btn primary sm" type="submit">${ic('right')}</button></form>`;
+  document.body.appendChild(p);
+  if(!AI_LOG.length) AI_LOG.push({who:'bot', text:'Привет! Спроси про платежи, ссылки, магазины, конкурентов, уроки — подскажу и дам ссылку.'});
+  aiRender();
+  $('#aiX').onclick=()=>p.classList.add('hidden');
+  if($('#aiSet')) $('#aiSet').onclick=aiKeyDialog;
+  p.onclick=e=>{ const c=e.target.closest('[data-chip]'); if(c){ $('#aiIn').value=c.dataset.chip; $('#aiForm').requestSubmit(); } const g=e.target.closest('[data-gotab]'); if(g){ go(g.dataset.gotab); } };
+  $('#aiForm').onsubmit=async e=>{ e.preventDefault(); const q=$('#aiIn').value.trim(); if(!q) return; $('#aiIn').value='';
+    AI_LOG.push({who:'me', text:q}); const w={who:'bot', wait:true}; AI_LOG.push(w); aiRender();
+    try{ const a=await aiAsk(q); Object.assign(w,{wait:false, text:a.text, links:a.links||[], tab:a.tab}); if(a.go && a.tab) go(a.tab); }
+    catch(err){ Object.assign(w,{wait:false, text:'Не получилось: '+err.message}); }
+    aiRender(); };
+  $('#aiIn').focus();
+}
+function aiKeyDialog(){
+  modal('Помощник на Claude Haiku', `<p class="small">Помощнику нужен ключ Claude API — он оплачивается отдельно от подписки Claude, по факту использования (вопрос стоит доли цента).</p>
+  <ol class="small" style="margin:0;padding-left:18px;display:flex;flex-direction:column;gap:5px"><li>Открой <a href="https://platform.claude.com/settings/keys" target="_blank" rel="noopener">platform.claude.com → API keys</a>, войди и пополни баланс (Billing), например на $5.</li><li>Create Key → название «Store Hub» → скопируй ключ.</li><li>Вставь его сюда.</li></ol>
+  <div class="field"><label>Ключ Claude API</label><input id="akey" type="password" placeholder="sk-ant-…" autocomplete="off"></div>
+  <div class="small muted">Ключ хранится зашифрованным мастер-кодом. Пароли помощнику не передаются.</div>`,
+  [ ...(aiKey()?[['Отключить', async()=>{ await mutate((s,a)=>{ a.settings={...(a.settings||{}), anthropicKey:''}; }, 'Помощник отключён'); $('#aiPanel')&&$('#aiPanel').remove(); }]]:[]), ['Отмена', true], ['Сохранить', async()=>{
+    const k=$('#akey').value.trim(); if(!k){ toast('Вставьте ключ'); return false; }
+    const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':k,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},body:JSON.stringify({model:AI_MODEL,max_tokens:5,messages:[{role:'user',content:'ok'}]})}).catch(()=>null);
+    if(!r || !r.ok){ toast(r&&r.status===401?'Ключ не подошёл':'Не удалось проверить ключ (проверь баланс)'); return false; }
+    const res = await mutate((s,a)=>{ a.settings={...(a.settings||{}), anthropicKey:k}; }, 'Подключён помощник');
+    $('#aiPanel')&&$('#aiPanel').remove(); AI_HIST=[]; toast(res==='synced'?'Помощник подключён для всех':'Помощник подключён на этом устройстве'); aiOpen();
+  }, 'primary'] ]);
+}
+
 /* =================== Навигация =================== */
 const IC = {
   home:'<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
@@ -558,6 +683,7 @@ const IC = {
   out:'<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H3"/>',
   dl:'<path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>',
   up:'<path d="M12 21V9m0 0-4 4m4-4 4 4M4 7V5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v2"/>',
+  spark:'<path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/>',
   bellon:'<path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
 };
 const ic = (n, cls='i') => `<svg class="${cls}" viewBox="0 0 24 24">${IC[n]||''}</svg>`;
