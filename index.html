@@ -264,7 +264,7 @@ tr.cdone td{background:#f6faf8} tr.cdone td a b{color:var(--muted)}
 }
 /* ---------- Телефон ---------- */
 #tabbar,#more{display:none}
-.mtitle{display:none}
+.mtitle{display:none} .maibtn{display:none}
 @media (max-width:720px){
   html,body{overscroll-behavior-y:none}
   body{font-size:15px}
@@ -322,8 +322,8 @@ tr.cdone td{background:#f6faf8} tr.cdone td a b{color:var(--muted)}
   .modal .acts{position:sticky;bottom:-18px;background:#fff;padding-top:8px}
   .modal .acts .btn{flex:1;min-height:46px}
   #toast{bottom:calc(80px + env(safe-area-inset-bottom))}
-  .aifab{right:16px;bottom:calc(76px + env(safe-area-inset-bottom));padding:14px;border-radius:50%}
-  .aipanel{left:0;right:0;bottom:0;width:auto;height:calc(100vh - 40px - env(safe-area-inset-top));border-radius:20px 20px 0 0;z-index:45}
+  .aifab{display:none!important} .maibtn{display:flex;color:var(--accent)}
+  .aipanel{left:0;right:0;bottom:0;width:auto;height:calc(100vh - 40px - env(safe-area-inset-top));border-radius:20px 20px 0 0;z-index:48}
   .aiform{padding-bottom:calc(12px + env(safe-area-inset-bottom))}
   .aiform input{font-size:16px}
   /* нижняя панель */
@@ -369,7 +369,7 @@ tr.cdone td{background:#f6faf8} tr.cdone td a b{color:var(--muted)}
 .upc{display:flex;flex-direction:column;gap:6px}
 .upc div{display:flex;gap:10px;align-items:baseline;font-size:13.5px}
 .upc time{flex:none;width:118px;color:var(--muted);font-variant-numeric:tabular-nums;font-size:12.5px}
-@media (max-width:720px){ .nstate{flex-wrap:wrap} .nstate .btn{margin-left:0;flex:1 1 40%;justify-content:center} .upc time{width:100px} }
+@media (max-width:720px){ .nrow select,.nrow input[type=time]{width:136px} .nstate{flex-wrap:wrap} .nstate .btn{margin-left:0;flex:1 1 40%;justify-content:center} .upc time{width:100px} }
 </style>
 </head>
 <body>
@@ -403,6 +403,7 @@ tr.cdone td{background:#f6faf8} tr.cdone td a b{color:var(--muted)}
     <div class="topbar">
       <div class="mtitle"><div class="logo">SD</div><b id="mTitle">Shopify Desk</b></div>
       <div class="clock" title="Московское время"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><b id="clk">--:--</b><span>МСК</span></div>
+      <button class="bell maibtn" id="aiTop" title="Помощник"><svg class="i" viewBox="0 0 24 24"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg></button>
       <button class="bell" id="bell" title="Напоминания"><svg class="i" viewBox="0 0 24 24"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><span class="dot hidden" id="bellN">0</span></button>
     </div>
     <div class="npanel hidden" id="npanel"></div>
@@ -414,7 +415,7 @@ tr.cdone td{background:#f6faf8} tr.cdone td a b{color:var(--muted)}
 <button class="aifab hidden" id="aiFab" title="Помощник"><svg class="i" viewBox="0 0 24 24"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg><span>Помощник</span></button>
 <div id="toast"></div>
 
-<script src="rem.js?v=20261203125423"></script>
+<script src="rem.js?v=20261203132513"></script>
 <script>
 'use strict';
 /* =================== Криптография =================== */
@@ -483,7 +484,7 @@ async function enter(payload){
   $('#roleLbl').textContent = (ROLE==='admin' ? 'Доступ: полный' : 'Доступ: сотрудник') + (REMEMBERED?' · запомнено':'');
   $('#btnLock').innerHTML = ic('out')+'<span>Выйти</span>';
   startClock(); refreshReminders(); setSync(); $('#btnSync').onclick = syncDialog;
-  $('#aiFab').classList.remove('hidden'); $('#aiFab').onclick = aiOpen;
+  $('#aiFab').classList.remove('hidden'); $('#aiFab').onclick = aiOpen; $('#aiTop').onclick = aiOpen;
   await loadNset(); buildNav(); buildTabbar(); go((location.hash||'').slice(1) || LS.get('hub.tab')||'today'); armIdle();
 }
 

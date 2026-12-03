@@ -1,7 +1,7 @@
-// Shopify Desk service worker. Версия: 20261203125423
-importScripts('rem.js?v=20261203125423');
-const CACHE = 'hub-20261203125423';
-const SHELL = ['./', 'index.html', 'rem.js?v=20261203125423', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'badge-96.png', 'apple-touch-icon.png', 'inter-latin.woff2', 'inter-cyrillic.woff2'];
+// Shopify Desk service worker. Версия: 20261203132513
+importScripts('rem.js?v=20261203132513');
+const CACHE = 'hub-20261203132513';
+const SHELL = ['./', 'index.html', 'rem.js?v=20261203132513', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'badge-96.png', 'apple-touch-icon.png', 'inter-latin.woff2', 'inter-cyrillic.woff2'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {
