@@ -169,6 +169,7 @@ ul.rules li:before{content:"";flex:none;width:6px;height:6px;border-radius:50%;b
 .bar i{display:block;height:100%;background:var(--accent);border-radius:99px}
 .chk{display:inline-flex;width:26px;height:26px;border-radius:8px;align-items:center;justify-content:center;border:1px solid var(--line);background:#fff;font-size:12px;color:#fff}
 .chk.d1{background:var(--accent);border-color:var(--accent)} .chk.d05{background:var(--info-bg);border-color:#cdd8f1;color:var(--info)}
+tr.cdone td{background:#f6faf8} tr.cdone td a b{color:var(--muted)}
 .lesson{display:flex;align-items:center;gap:12px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--ink);box-shadow:var(--sh)}
 .lesson:hover{border-color:#c9dcd5;text-decoration:none;color:var(--ink)}
 .lesson .n{width:34px;height:34px;border-radius:10px;background:var(--accent-soft);color:var(--accent);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;flex:none}
@@ -1013,23 +1014,39 @@ VIEWS.gmc = () => head('GMC и реклама','Правила Merchant Center �
   <div class="btnrow"><a class="btn sm" href="https://merchants.google.com" target="_blank" rel="noopener">GMC ↗</a><a class="btn sm" href="https://ads.google.com" target="_blank" rel="noopener">Google Ads ↗</a><a class="btn sm" href="${S.training.docs[2][1]}" target="_blank" rel="noopener">GMC checklist ↗</a></div></div></div>
   `;
 
-let compQ='', compSrc='Все';
+let compQ='', compSrc='Все', compSt='all';
+// Отметки «изучен»: общие (в данных приложения) + локальные у сотрудников
+const compLocal = () => { try{ return JSON.parse(LS.get('hub.compDone')||'{}'); }catch(e){ return {}; } };
+const compDone = d => (S.compDone && S.compDone[d]) || compLocal()[d] || null;
+async function toggleComp(d){
+  const was = !!compDone(d), val = was ? null : {at: ymd(today0())};
+  if(ROLE==='admin'){
+    S.compDone = S.compDone || {}; if(val) S.compDone[d]=val; else delete S.compDone[d];
+    const r = await mutate((s)=>{ s.compDone = s.compDone || {}; if(val) s.compDone[d]=val; else delete s.compDone[d]; }, (val?'Изучен: ':'Снята отметка: ')+d);
+    if(r!=='synced'){ const l=compLocal(); if(val) l[d]=val; else delete l[d]; LS.set('hub.compDone', JSON.stringify(l)); }
+  } else { const l=compLocal(); if(val) l[d]=val; else delete l[d]; LS.set('hub.compDone', JSON.stringify(l)); }
+}
 VIEWS.comp = () => {
   const srcs = ['Все','lonrae (IE)','Brisenne/Oakweft (UK)'];
-  return head('Конкуренты', `${S.competitors.length} дропшип-магазинов, которые прошли проверку`, searchBox('cq','Название или сайт .com', compQ)) +
-  `<div class="tabs" id="cSrc">${srcs.map(x=>`<button class="${x===compSrc?'on':''}" data-s="${esc(x)}">${esc(x)}</button>`).join('')}</div>
-  <div class="tbl"><table id="cTbl"><thead><tr><th>Магазин</th><th>Ниша</th><th>Трафик</th><th>Рынок</th><th>Подбирали для</th><th>Заметки</th></tr></thead><tbody></tbody></table></div>
+  const done = S.competitors.filter(c=>compDone(c.d)).length;
+  return head('Конкуренты', `${S.competitors.length} дропшип-магазинов, которые прошли проверку · изучено <b id="cDoneN">${done}</b>`, searchBox('cq','Название или сайт .com', compQ)) +
+  `<div style="display:flex;gap:10px;flex-wrap:wrap"><div class="tabs" id="cSrc">${srcs.map(x=>`<button class="${x===compSrc?'on':''}" data-s="${esc(x)}">${esc(x)}</button>`).join('')}</div>
+  <div class="tabs" id="cSt">${[['all','Все'],['todo','Не изучены'],['done','Изучены']].map(x=>`<button class="${x[0]===compSt?'on':''}" data-st="${x[0]}">${x[1]}</button>`).join('')}</div></div>
+  <div class="tbl"><table id="cTbl"><thead><tr><th style="width:84px">Изучен</th><th>Магазин</th><th>Ниша</th><th>Трафик</th><th>Рынок</th><th>Подбирали для</th><th>Заметки</th></tr></thead><tbody></tbody></table></div>
   <div class="sec" style="justify-content:flex-start;gap:14px">Полные таблицы: ${S.competitorSources.map(x=>`<a href="${x[1]}" target="_blank" rel="noopener">${esc(x[0])}</a>`).join(' · ')}</div>`;
 };
 bind.comp = () => {
   const name = d => d.replace(/^www\./,'').replace(/\.(com|co\.uk|co|de|fr|nl|pl|se|it|ch|shop|uk|dk)$/,'').replace(/[-.]/g,' ');
   const draw = () => {
     const q = compQ.trim().toLowerCase().replace(/\s+/g,'');
-    const rows = S.competitors.filter(c => (compSrc==='Все' || c.src.includes(compSrc)) && (!q || (c.d+name(c.d)+c.note).toLowerCase().replace(/\s+/g,'').includes(q)));
-    $('#cTbl tbody').innerHTML = rows.length ? rows.map(c=>`<tr><td style="white-space:nowrap"><a href="${esc(c.u)}" target="_blank" rel="noopener noreferrer"><b>${esc(c.d)}</b></a>${copyBtn(c.d)}</td><td class="small">${esc(c.niche)}</td><td class="small" style="white-space:nowrap">${esc(c.traffic)}</td><td class="small">${esc(c.market)}</td><td class="small">${esc(c.src)}</td><td class="small">${esc(c.note)}</td></tr>`).join('') : `<tr><td colspan="6" class="empty">Ничего не найдено</td></tr>`;
+    const rows = S.competitors.filter(c => (compSrc==='Все' || c.src.includes(compSrc)) && (compSt==='all' || (compSt==='done') === !!compDone(c.d)) && (!q || (c.d+name(c.d)+c.note).toLowerCase().replace(/\s+/g,'').includes(q)));
+    $('#cTbl tbody').innerHTML = rows.length ? rows.map(c=>{ const dn=compDone(c.d); return `<tr class="${dn?'cdone':''}"><td><button class="chk ${dn?'d1':''}" data-comp="${esc(c.d)}" title="${dn?'Изучен '+fmtD(parseD(dn.at))+' — нажми, чтобы снять':'Отметить как изученный'}">${dn?'✓':''}</button>${dn?`<div class="small muted" style="margin-top:3px">${fmtD(parseD(dn.at)).slice(0,5)}</div>`:''}</td><td style="white-space:nowrap"><a href="${esc(c.u)}" target="_blank" rel="noopener noreferrer"><b>${esc(c.d)}</b></a>${copyBtn(c.d)}</td><td class="small">${esc(c.niche)}</td><td class="small" style="white-space:nowrap">${esc(c.traffic)}</td><td class="small">${esc(c.market)}</td><td class="small">${esc(c.src)}</td><td class="small">${esc(c.note)}</td></tr>`; }).join('') : `<tr><td colspan="7" class="empty">Ничего не найдено</td></tr>`;
+    $('#cDoneN').textContent = S.competitors.filter(c=>compDone(c.d)).length;
   };
   $('#cq').oninput = e => { compQ = e.target.value; draw(); };
   $('#cSrc').onclick = e => { const b=e.target.closest('button'); if(b){ compSrc=b.dataset.s; document.querySelectorAll('#cSrc button').forEach(x=>x.classList.toggle('on',x===b)); draw(); } };
+  $('#cSt').onclick = e => { const b=e.target.closest('button'); if(b){ compSt=b.dataset.st; document.querySelectorAll('#cSt button').forEach(x=>x.classList.toggle('on',x===b)); draw(); } };
+  $('#cTbl').onclick = async e => { const b=e.target.closest('[data-comp]'); if(!b) return; const d=b.dataset.comp; const p = toggleComp(d); draw(); await p; draw(); };
   draw();
 };
 
