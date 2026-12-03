@@ -320,6 +320,8 @@ tr.cdone td{background:#f6faf8} tr.cdone td a b{color:var(--muted)}
   .tbl td[data-l=""]:before{display:none}
   .tbl td[data-l=""]{text-align:center} .tbl td[data-l=""] .btn{width:100%;justify-content:center}
   .tbl td .small{margin-top:2px}
+  .tbl td .pw{display:inline-flex;justify-content:flex-end}
+  .head .btnrow{display:grid;grid-template-columns:1fr 1fr;width:100%} .head .btnrow .btn{justify-content:center} .head .btnrow .btn.primary{grid-column:1/-1;order:-1}
   .tbl td.num{text-align:right}
   .tbl td:empty{display:none}
   tbody tr:hover td,table tr:hover td{background:none}
@@ -422,7 +424,7 @@ tr.cdone td{background:#f6faf8} tr.cdone td a b{color:var(--muted)}
 <button class="aifab hidden" id="aiFab" title="Помощник"><svg class="i" viewBox="0 0 24 24"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg><span>Помощник</span></button>
 <div id="toast"></div>
 
-<script src="rem.js?v=20261203132635"></script>
+<script src="rem.js?v=20261203133508"></script>
 <script>
 'use strict';
 /* =================== Криптография =================== */
@@ -518,7 +520,7 @@ async function rememberClear(){ try{ await idbOp('readwrite', st=>st.delete('ses
 
 function lock(){
   $('#aiFab').classList.add('hidden'); $('#aiPanel') && $('#aiPanel').remove(); AI_LOG=[]; AI_HIST=[];
-  ROLE=S=A=KEYS=null; DIRTY=false; $('#view').innerHTML=''; $('#nav').innerHTML=''; $('#tabbar').classList.add('hidden'); closeMore();
+  pwLock(); ROLE=S=A=KEYS=null; DIRTY=false; $('#view').innerHTML=''; $('#nav').innerHTML=''; $('#tabbar').classList.add('hidden'); closeMore();
   $('#app').classList.add('hidden'); $('#lock').classList.remove('hidden'); $('#code').focus();
   document.querySelectorAll('.modal-bg').forEach(m=>m.remove());
 }
@@ -537,7 +539,7 @@ async function loadLocalEdits(){
   }catch(e){ LS.del('hub.edits'); }
 }
 async function saveLocalEdits(){
-  const box = await seal(await aes(KEYS.adminKey,['encrypt']), {vault:A.vault, launch:A.launch, events:S.events, finance:A.finance});
+  const box = await seal(await aes(KEYS.adminKey,['encrypt']), {vault:A.vault, vaultBox:A.vaultBox, launch:A.launch, events:S.events, finance:A.finance});
   box.base = VAULT.admin.updated; LS.set('hub.edits', JSON.stringify(box)); DIRTY = true; $('#btnExport').classList.remove('hidden');
 }
 $('#btnExport').onclick = async () => {
@@ -613,7 +615,7 @@ function syncDialog(){
       const t=$('#ghTok').value.trim(); if(!t){ toast('Вставьте ключ'); return false; }
       try{ await ghGetVault(t); }catch(e){ toast('Ключ не подошёл: проверьте доступ к store-hub и Contents: Read and write'); return false; }
       A.settings={...(A.settings||{}), ghToken:t};
-      const r = await mutate((s,a)=>{ a.settings={...(a.settings||{}), ghToken:t}; const ed=localEditsCache; if(ed){ if(ed.vault) a.vault=ed.vault; if(ed.launch) a.launch=ed.launch; if(ed.events) s.events=ed.events; } }, 'Shopify Desk: включена синхронизация');
+      const r = await mutate((s,a)=>{ a.settings={...(a.settings||{}), ghToken:t}; const ed=localEditsCache; if(ed){ if(ed.vault) a.vault=ed.vault; if(ed.vaultBox) a.vaultBox=ed.vaultBox; if(ed.launch) a.launch=ed.launch; if(ed.events) s.events=ed.events; } }, 'Shopify Desk: включена синхронизация');
       if(r==='synced'){ toast('Синхронизация включена'); go(CUR); } else return false;
     }, 'primary']]);
 }
@@ -841,7 +843,8 @@ function buildNav(){
 }
 function go(t){
   if(t==='g' || !TABS.find(x=>x[0]===t && allowed(x))) t='today';
-  CUR=t; LS.set('hub.tab',t);
+  if(CUR==='vault' && t!=='vault') pwLock();
+  CUR=t; LS.set('hub.tab',t==='vault'?'today':t);
   document.querySelectorAll('#nav button,#tabbar button').forEach(b=>b.classList.toggle('on', b.dataset.t===t || (b.dataset.t==='more' && !mobileTabs().includes(t))));
   closeMore();
   if(location.hash) history.replaceState(null,'',location.pathname);
@@ -1165,10 +1168,38 @@ VIEWS.env = () => head('Окружение и прокси','Какой прок
   `;
 
 let vaultCat = 'Все', showPw = {};
+/* ===== Пароли: второй замок — ключевое слово ===== */
+let PWKEY=null, PWSALT=null, PWLIST=null, pwT=null;
+async function pwDerive(word, salt, iter){
+  const base = await crypto.subtle.importKey('raw', te.encode(word.trim().toLowerCase()), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({name:'PBKDF2', salt, iterations:iter, hash:'SHA-256'}, base, {name:'AES-GCM', length:256}, false, ['encrypt','decrypt']);
+}
+function pwLock(){ PWKEY=null; PWLIST=null; PWSALT=null; showPw={}; clearTimeout(pwT); }
+function pwArm(){ clearTimeout(pwT); pwT=setTimeout(()=>{ pwLock(); if(CUR==='vault') go('vault'); }, 5*60000); }
+document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState==='hidden' && PWLIST){ pwLock(); if(CUR==='vault') go('vault'); } });
+const pwStub = l => l.map(v=>({cat:v.cat, name:v.name, url:v.url}));
+async function pwSeal(list){ const box = await seal(PWKEY, list); return {salt:bu(PWSALT), iter:A.vaultBox.iter, ...box}; }
+async function pwSave(list, msg){
+  const box = await pwSeal(list); const stub = pwStub(list);
+  const r = await mutate((s,a)=>{ a.vaultBox=box; a.vault=stub; }, msg);
+  PWLIST = list; return r;
+}
+function pwFails(){ try{ return JSON.parse(LS.get('hub.pwfails')||'{"n":0,"until":0}'); }catch(e){ return {n:0,until:0}; } }
 VIEWS.vault = () => {
-  const cats = ['Все', ...new Set(A.vault.map(v=>v.cat))];
-  const list = A.vault.map((v,i)=>({...v,i})).filter(v=>vaultCat==='Все'||v.cat===vaultCat);
-  return head('Пароли','Зашифрованы мастер-кодом. Пароль копируется кнопкой, буфер очищается через 30 с', `<button class="btn primary" id="vAdd">+ Добавить</button>`) +
+  if(!A.vaultBox) return head('Пароли','') + `<div class="empty">Раздел ещё не настроен</div>`;
+  if(!PWLIST) return head('Пароли','Раздел защищён отдельным ключевым словом') +
+    `<div class="card" style="max-width:420px;margin:24px auto 0;text-align:center;padding:28px 24px">
+      <div style="width:52px;height:52px;border-radius:16px;background:var(--accent-soft);color:var(--accent);display:flex;align-items:center;justify-content:center;margin:0 auto 14px">${ic('lock')}</div>
+      <h3 style="justify-content:center;margin-bottom:6px">Введите ключевое слово</h3>
+      <p class="small muted" style="margin:0 0 16px">Без него пароли не видны даже с мастер-кодом</p>
+      <form id="pwForm" autocomplete="off" style="display:flex;flex-direction:column;gap:10px">
+        <input id="pwWord" type="password" class="code-in" placeholder="Ключевое слово" autocomplete="off" style="text-align:center">
+        <button class="btn primary" id="pwBtn" type="submit" style="justify-content:center;min-height:44px">Открыть</button>
+        <div class="lock-err" id="pwErr"></div>
+      </form></div>`;
+  const cats = ['Все', ...new Set(PWLIST.map(v=>v.cat))];
+  const list = PWLIST.map((v,i)=>({...v,i})).filter(v=>vaultCat==='Все'||v.cat===vaultCat);
+  return head('Пароли','Открыто ключевым словом · закроется через 5 минут или при сворачивании', `<div class="btnrow" style="margin:0"><button class="btn" id="vKey">${ic('key')} Сменить слово</button><button class="btn" id="vLock">${ic('lock')} Закрыть</button><button class="btn primary" id="vAdd">+ Добавить</button></div>`) +
   (DIRTY?`<div class="banner"><span>Есть изменения только на этом устройстве. Выгрузите их, чтобы они появились у всех.</span><button class="btn sm" onclick="document.getElementById('btnExport').click()">Выгрузить</button></div>`:'') +
   `<div class="tabs" id="vCats">${cats.map(c=>`<button class="${c===vaultCat?'on':''}" data-c="${esc(c)}">${esc(c)}</button>`).join('')}</div>
   <div class="tbl"><table><tr><th>Сервис</th><th>Логин</th><th>Пароль</th><th>Заметка</th><th></th></tr>${list.map(v=>`<tr>
@@ -1179,25 +1210,59 @@ VIEWS.vault = () => {
     <td class="num"><button class="btn sm" data-edit="${v.i}">Изменить</button></td></tr>`).join('')}</table></div>`;
 };
 bind.vault = () => {
+  if(!A.vaultBox) return;
+  if(!PWLIST){
+    setTimeout(()=>$('#pwWord')&&$('#pwWord').focus(),50);
+    $('#pwForm').onsubmit = async e => {
+      e.preventDefault(); const st=pwFails(), err=$('#pwErr'); err.textContent='';
+      if(Date.now()<st.until){ err.textContent=`Слишком много попыток. Подождите ${Math.ceil((st.until-Date.now())/1000)} с.`; return; }
+      const w=$('#pwWord').value; if(!w.trim()) return;
+      $('#pwBtn').disabled=true; $('#pwBtn').textContent='Проверяю…';
+      try{
+        const salt=ub(A.vaultBox.salt), key=await pwDerive(w, salt, A.vaultBox.iter);
+        PWLIST = await open(key, A.vaultBox); PWKEY=key; PWSALT=salt; LS.set('hub.pwfails','{"n":0,"until":0}'); pwArm(); go('vault');
+      }catch(ex){
+        st.n++; if(st.n>=5) st.until=Date.now()+Math.min(30000*2**(st.n-5), 30*60000); LS.set('hub.pwfails', JSON.stringify(st));
+        err.textContent = st.n>=5 ? 'Неверное слово. Ввод временно заблокирован.' : 'Неверное ключевое слово';
+        $('#pwBtn').disabled=false; $('#pwBtn').textContent='Открыть';
+      }
+    };
+    return;
+  }
+  pwArm();
   $('#vCats').onclick = e => { const b=e.target.closest('button'); if(b){ vaultCat=b.dataset.c; go('vault'); } };
   $('#vAdd').onclick = () => editVault(-1);
+  $('#vLock').onclick = () => { pwLock(); go('vault'); };
+  $('#vKey').onclick = changePwWord;
   $('#view').onclick = async e => {
-    const t = e.target.closest('[data-eye],[data-pw],[data-edit]'); if(!t) return;
+    const t = e.target.closest('[data-eye],[data-pw],[data-edit]'); if(!t) return; pwArm();
     if(t.dataset.eye){ showPw[t.dataset.eye]=!showPw[t.dataset.eye]; go('vault'); }
-    if(t.dataset.pw){ const p=A.vault[t.dataset.pw].password; await navigator.clipboard.writeText(p); toast('Пароль скопирован · очистится через 30 с'); setTimeout(async()=>{ try{ if((await navigator.clipboard.readText())===p) await navigator.clipboard.writeText(''); }catch(_){ navigator.clipboard.writeText('').catch(()=>{}); } }, 30000); }
+    if(t.dataset.pw){ const p=PWLIST[t.dataset.pw].password; await navigator.clipboard.writeText(p); toast('Пароль скопирован · очистится через 30 с'); setTimeout(async()=>{ try{ if((await navigator.clipboard.readText())===p) await navigator.clipboard.writeText(''); }catch(_){ navigator.clipboard.writeText('').catch(()=>{}); } }, 30000); }
     if(t.dataset.edit) editVault(+t.dataset.edit);
   };
 };
+function changePwWord(){
+  modal('Сменить ключевое слово', `<p class="small">Новое слово нужно будет сообщить всем, кто открывает пароли.</p>
+    <div class="field"><label>Новое ключевое слово</label><input id="nw1" type="password" autocomplete="off"></div>
+    <div class="field"><label>Повторите</label><input id="nw2" type="password" autocomplete="off"></div>`,
+    [['Отмена', true], ['Сменить', async()=>{
+      const a1=$('#nw1').value.trim(), a2=$('#nw2').value.trim();
+      if(a1.length<6){ toast('Минимум 6 символов'); return false; } if(a1!==a2){ toast('Слова не совпадают'); return false; }
+      PWSALT = crypto.getRandomValues(new Uint8Array(16)); PWKEY = await pwDerive(a1, PWSALT, A.vaultBox.iter);
+      const r = await pwSave(PWLIST, 'Пароли: новое ключевое слово'); go('vault'); toast(r==='synced'?'Слово изменено для всех':'Слово изменено на этом устройстве');
+    }, 'primary']]);
+}
 function editVault(i){
-  const v = i>=0 ? A.vault[i] : {cat:'Сервисы', name:'', url:'', login:'', password:'', note:''};
-  const cats = [...new Set(A.vault.map(x=>x.cat))];
+  const v = i>=0 ? PWLIST[i] : {cat:'Сервисы', name:'', url:'', login:'', password:'', note:''};
+  const cats = [...new Set(PWLIST.map(x=>x.cat))];
   const f = (k,l,t='text') => `<div class="field"><label>${l}</label><input id="f_${k}" type="${t}" value="${esc(v[k])}" autocomplete="off"></div>`;
   modal(i>=0?'Изменить запись':'Новая запись',
     `<div class="field"><label>Категория</label><input id="f_cat" list="catl" value="${esc(v.cat)}"><datalist id="catl">${cats.map(c=>`<option value="${esc(c)}">`).join('')}</datalist></div>` + f('name','Название') + f('url','Ссылка') + f('login','Логин') + f('password','Пароль','password') + f('note','Заметка'),
-    [ ...(i>=0?[['Удалить', async()=>{ if(!confirm('Удалить запись «'+v.name+'»?')) return false; await mutate((s,a)=>{ const j=a.vault.findIndex(x=>x.name===v.name&&x.login===v.login); if(j>=0) a.vault.splice(j,1); }, 'Пароли: удалена запись'); go('vault'); }]]:[]), ['Отмена', true], ['Сохранить', async()=>{
+    [ ...(i>=0?[['Удалить', async()=>{ if(!confirm('Удалить запись «'+v.name+'»?')) return false; const l=PWLIST.slice(); l.splice(i,1); await pwSave(l, 'Пароли: удалена запись'); go('vault'); }]]:[]), ['Отмена', true], ['Сохранить', async()=>{
       const n = {}; ['cat','name','url','login','password','note'].forEach(k=>n[k]=$('#f_'+k).value.trim());
       if(!n.name){ toast('Укажите название'); return false; }
-      const r = await mutate((s,a)=>{ const j = i>=0 ? a.vault.findIndex(x=>x.name===v.name&&x.login===v.login) : -1; if(j>=0) a.vault[j]=n; else a.vault.push(n); }, 'Пароли: '+n.name);
+      const l=PWLIST.slice(); if(i>=0) l[i]=n; else l.push(n);
+      const r = await pwSave(l, 'Пароли: '+n.name);
       go('vault'); toast(r==='synced'?'Сохранено — видно у всех':'Сохранено на этом устройстве');
     }, 'primary'] ]);
 }
