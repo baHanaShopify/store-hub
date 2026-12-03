@@ -424,7 +424,7 @@ tr.cdone td{background:#f6faf8} tr.cdone td a b{color:var(--muted)}
 <button class="aifab hidden" id="aiFab" title="Помощник"><svg class="i" viewBox="0 0 24 24"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg><span>Помощник</span></button>
 <div id="toast"></div>
 
-<script src="rem.js?v=20261203133508"></script>
+<script src="rem.js?v=20261203134104"></script>
 <script>
 'use strict';
 /* =================== Криптография =================== */
@@ -1175,8 +1175,7 @@ async function pwDerive(word, salt, iter){
   return crypto.subtle.deriveKey({name:'PBKDF2', salt, iterations:iter, hash:'SHA-256'}, base, {name:'AES-GCM', length:256}, false, ['encrypt','decrypt']);
 }
 function pwLock(){ PWKEY=null; PWLIST=null; PWSALT=null; showPw={}; clearTimeout(pwT); }
-function pwArm(){ clearTimeout(pwT); pwT=setTimeout(()=>{ pwLock(); if(CUR==='vault') go('vault'); }, 5*60000); }
-document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState==='hidden' && PWLIST){ pwLock(); if(CUR==='vault') go('vault'); } });
+function pwArm(){}
 const pwStub = l => l.map(v=>({cat:v.cat, name:v.name, url:v.url}));
 async function pwSeal(list){ const box = await seal(PWKEY, list); return {salt:bu(PWSALT), iter:A.vaultBox.iter, ...box}; }
 async function pwSave(list, msg){
@@ -1199,7 +1198,7 @@ VIEWS.vault = () => {
       </form></div>`;
   const cats = ['Все', ...new Set(PWLIST.map(v=>v.cat))];
   const list = PWLIST.map((v,i)=>({...v,i})).filter(v=>vaultCat==='Все'||v.cat===vaultCat);
-  return head('Пароли','Открыто ключевым словом · закроется через 5 минут или при сворачивании', `<div class="btnrow" style="margin:0"><button class="btn" id="vKey">${ic('key')} Сменить слово</button><button class="btn" id="vLock">${ic('lock')} Закрыть</button><button class="btn primary" id="vAdd">+ Добавить</button></div>`) +
+  return head('Пароли','Открыто ключевым словом · закроется, когда перейдёте в другую вкладку или закроете приложение', `<div class="btnrow" style="margin:0"><button class="btn" id="vKey">${ic('key')} Сменить слово</button><button class="btn" id="vLock">${ic('lock')} Закрыть</button><button class="btn primary" id="vAdd">+ Добавить</button></div>`) +
   (DIRTY?`<div class="banner"><span>Есть изменения только на этом устройстве. Выгрузите их, чтобы они появились у всех.</span><button class="btn sm" onclick="document.getElementById('btnExport').click()">Выгрузить</button></div>`:'') +
   `<div class="tabs" id="vCats">${cats.map(c=>`<button class="${c===vaultCat?'on':''}" data-c="${esc(c)}">${esc(c)}</button>`).join('')}</div>
   <div class="tbl"><table><tr><th>Сервис</th><th>Логин</th><th>Пароль</th><th>Заметка</th><th></th></tr>${list.map(v=>`<tr>
