@@ -227,6 +227,7 @@ tr.cdone td{background:#f6faf8} tr.cdone td a b{color:var(--muted)}
 .ev.pay{background:var(--warn-bg);color:var(--pay)}
 .ev.own{background:var(--prog-bg);color:var(--ev)}
 .ev.more{background:none;color:var(--muted);padding:0 6px}
+.evs{display:contents} .evs .ev:nth-child(4){display:none}
 .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);margin-top:12px}
 .legend span{display:flex;align-items:center;gap:6px}
 .legend i{width:10px;height:10px;border-radius:3px;display:inline-block}
@@ -298,9 +299,15 @@ tr.cdone td{background:#f6faf8} tr.cdone td a b{color:var(--muted)}
   .cal .dow{padding:8px 0;text-align:center;font-size:11px}
   .cal .day{min-height:52px;padding:5px 2px;align-items:center;gap:3px}
   .cal .dn{width:28px;height:28px;font-size:13.5px}
-  .cal .day .ev{font-size:0;height:5px;width:5px;padding:0;border-radius:50%;flex:none}
-  .cal .day .ev.more{display:none}
-  .cal .day>div:not(.dn){display:flex;gap:3px;justify-content:center}
+  .cal .day .evs{display:flex;gap:3px;justify-content:center;min-height:7px}
+  .cal .day .evs .ev{font-size:0;height:7px;width:7px;padding:0;border-radius:50%;flex:none;display:block}
+  .cal .day .ev.call{background:var(--call)} .cal .day .ev.pay{background:var(--pay)} .cal .day .ev.own{background:var(--ev)}
+  .cal .day>.ev.more{display:none}
+  .cal .day.hpay{background:#fdf3e3} .cal .day.hown{background:#f2edf9}
+  .cal .day.hpay .dn{color:var(--pay)} .cal .day.hown .dn{color:var(--ev)}
+  .cal .day.today .dn{color:#fff}
+  .cal .day.out.hpay,.cal .day.out.hown{background:#fbfbfa} .cal .day.out .dn{color:#b5b6b9}
+  .legend{gap:8px 14px;justify-content:center} .legend i{border-radius:50%}
   /* таблицы превращаются в карточки */
   .tbl{background:none;border:0;box-shadow:none;overflow:visible}
   .tbl table,.tbl tbody,.tbl tr,.tbl td{display:block;width:100%}
@@ -415,7 +422,7 @@ tr.cdone td{background:#f6faf8} tr.cdone td a b{color:var(--muted)}
 <button class="aifab hidden" id="aiFab" title="Помощник"><svg class="i" viewBox="0 0 24 24"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg><span>Помощник</span></button>
 <div id="toast"></div>
 
-<script src="rem.js?v=20261203132513"></script>
+<script src="rem.js?v=20261203132635"></script>
 <script>
 'use strict';
 /* =================== Криптография =================== */
@@ -1084,7 +1091,7 @@ VIEWS.cal = () => {
   let grid = ['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].map(d=>`<div class="dow">${d}</div>`).join('');
   for(let d=new Date(start); d<=end; d=addDays(d,1)){
     const k=ymd(d), list=byDay[k]||[];
-    grid += `<button class="day${d.getMonth()!==first.getMonth()?' out':''}${k===ymd(t)?' today':''}${k===ymd(calSel)?' sel':''}" data-d="${k}"><span class="dn">${d.getDate()}</span>${list.slice(0,3).map(e=>`<span class="ev ${e.kind}">${e.kind==='call'?'Созвон':esc(e.kind==='pay'?e.title.split(' · ')[0]:(e.time?e.time+' ':'')+e.title)}</span>`).join('')}${list.length>3?`<span class="ev more">ещё ${list.length-3}</span>`:''}</button>`;
+    grid += `<button class="day${d.getMonth()!==first.getMonth()?' out':''}${k===ymd(t)?' today':''}${k===ymd(calSel)?' sel':''}${list.some(e=>e.kind==='pay')?' hpay':''}${list.some(e=>e.kind==='own')?' hown':''}" data-d="${k}"><span class="dn">${d.getDate()}</span><span class="evs">${list.slice(0,4).map(e=>`<span class="ev ${e.kind}">${e.kind==='call'?'Созвон':esc(e.kind==='pay'?e.title.split(' · ')[0]:(e.time?e.time+' ':'')+e.title)}</span>`).join('')}</span>${list.length>3?`<span class="ev more">ещё ${list.length-3}</span>`:''}</button>`;
   }
   const sel = byDay[ymd(calSel)] || eventsIn(calSel, calSel);
   const up = eventsIn(t, addDays(t,14)).filter(e=>e.kind!=='call').slice(0,6);
