@@ -321,6 +321,7 @@ tr.cdone td{background:#f6faf8} tr.cdone td a b{color:var(--muted)}
   .tbl td[data-l=""]{text-align:center} .tbl td[data-l=""] .btn{width:100%;justify-content:center}
   .tbl td .small{margin-top:2px}
   .tbl td .pw{display:inline-flex;justify-content:flex-end}
+  .buyhead .btn{width:100%;justify-content:center}
   .head .btnrow{display:grid;grid-template-columns:1fr 1fr;width:100%} .head .btnrow .btn{justify-content:center} .head .btnrow .btn.primary{grid-column:1/-1;order:-1}
   .tbl td.num{text-align:right}
   .tbl td:empty{display:none}
@@ -424,7 +425,7 @@ tr.cdone td{background:#f6faf8} tr.cdone td a b{color:var(--muted)}
 <button class="aifab hidden" id="aiFab" title="Помощник"><svg class="i" viewBox="0 0 24 24"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg><span>Помощник</span></button>
 <div id="toast"></div>
 
-<script src="rem.js?v=20261209132828"></script>
+<script src="rem.js?v=20261211090114"></script>
 <script>
 'use strict';
 /* =================== Криптография =================== */
@@ -1080,7 +1081,7 @@ VIEWS.today = () => {
   if(fresh.length) h += `<div class="sec">Новое на Диске за неделю</div>${driveBlock(fresh)}`;
   h += `<div class="sec">Частые ссылки <a href="#" onclick="go('links');return false">Все ссылки →</a></div><div class="links">` +
     [['Shopify Admin','https://admin.shopify.com','Все магазины'],['Kungfubuy','https://kungfubuy.com','Поставщик'],['Уроки на Диске',S.training.root[1],'Видео для сотрудников'],
-     ...(ROLE==='admin'?[['Dev Dashboard','https://dev.shopify.com/dashboard','Вход через collab'],['Google Workspace Admin','https://admin.google.com','Почты'],['MyPrivateProxy','https://www.myprivateproxy.net','Прокси']]:[['Автоматизация Shopify',S.listing.docs[0][1],'Боты и промпты'],['Claude','https://claude.ai','Карточки через коннектор'],['Сервисы и платформы',S.training.docs[0][1],'Все сервисы']])
+     ...(ROLE==='admin'?[['Dev Dashboard','https://dev.shopify.com/dashboard','Вход через collab'],['Google Workspace Admin','https://admin.google.com','Почты'],['ProxyWing','https://proxywing.com','Новые прокси']]:[['Автоматизация Shopify',S.listing.docs[0][1],'Боты и промпты'],['Claude','https://claude.ai','Карточки через коннектор'],['Сервисы и платформы',S.training.docs[0][1],'Все сервисы']])
     ].map(l=>link(...l)).join('') + `</div></div>`;
   return h;
 };
@@ -1162,8 +1163,10 @@ VIEWS.mail = () => head('Почты и Workspace','Какая почта для 
   `;
 
 VIEWS.env = () => head('Окружение и прокси','Какой прокси и профиль для какого магазина') +
+  `${A.env.buy?`<div class="sec">Где покупать прокси</div><div class="card"><div class="buyhead" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:10px"><div><b style="font-size:15px">${esc(A.env.buy.name)}</b> <span class="pill ok" style="margin-left:6px">Основной</span><div class="small muted">Новые прокси покупаем здесь</div></div><a class="btn primary" href="${esc(A.env.buy.url)}" target="_blank" rel="noopener noreferrer">${ic('link')} Открыть ${esc(A.env.buy.name)}</a></div><ul class="rules">${A.env.buy.tips.map(r=>`<li>${esc(r)}</li>`).join('')}</ul></div>`:''}
+` +
   `<div class="sec">Схема</div><div class="tbl"><table><tr><th>Для чего</th><th>Профиль AdsPower</th><th>Прокси</th><th>Почта</th></tr>${A.env.map.map(r=>`<tr><td><b>${esc(r[0])}</b></td><td>${esc(r[1])}</td><td>${esc(r[2])}</td><td>${esc(r[3])}</td></tr>`).join('')}</table></div>
-  <div class="sec">Пакеты прокси (MyPrivateProxy, Гонконг)</div><div class="tbl"><table><tr><th>Пакет</th><th>План</th><th>Что</th><th>Статус</th></tr>${A.env.plans.map(r=>`<tr><td><b>${esc(r[0])}</b></td><td class="mono">${esc(r[1])}</td><td>${esc(r[2])}</td><td>${esc(r[3])}</td></tr>`).join('')}</table></div>
+  <div class="sec">Действующие пакеты (MyPrivateProxy, Гонконг)</div><div class="tbl"><table><tr><th>Пакет</th><th>План</th><th>Что</th><th>Статус</th></tr>${A.env.plans.map(r=>`<tr><td><b>${esc(r[0])}</b></td><td class="mono">${esc(r[1])}</td><td>${esc(r[2])}</td><td>${esc(r[3])}</td></tr>`).join('')}</table></div>
   <div class="sec">Правила гигиены</div><div class="card"><ul class="rules">${A.env.rules.map(r=>`<li>${esc(r)}</li>`).join('')}</ul></div>
   `;
 
