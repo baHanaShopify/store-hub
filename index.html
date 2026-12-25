@@ -131,6 +131,7 @@ svg.i{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-widt
 .btnrow{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}
 .note{background:#fafaf8;border:1px solid var(--line);border-radius:12px;padding:11px 14px;font-size:13px;color:var(--ink-2);margin-top:14px}
 .links{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.links.l4{grid-template-columns:repeat(4,minmax(0,1fr))}
 .lk{display:flex;flex-direction:column;gap:2px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--ink);transition:border-color .15s,box-shadow .15s,transform .15s;box-shadow:var(--sh)}
 .lk:hover{text-decoration:none;border-color:#c9dcd5;box-shadow:0 4px 14px rgba(31,111,92,.08);color:var(--ink)}
 .lk b{font-size:14px;font-weight:600;display:flex;justify-content:space-between;gap:6px}
@@ -259,7 +260,7 @@ tr.cdone td{background:#f6faf8} tr.cdone td a b{color:var(--muted)}
 @media (max-width:720px){ .aifab span{display:none} }
 
 @media (max-width:1000px){
-  .g3,.links{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .g3,.links,.links.l4{grid-template-columns:repeat(2,minmax(0,1fr))}
   .focus{grid-template-columns:1fr 1fr} .focus .hero{grid-column:1/-1}
   .cal-wrap{grid-template-columns:1fr}
 }
@@ -282,7 +283,7 @@ tr.cdone td{background:#f6faf8} tr.cdone td a b{color:var(--muted)}
   .head h2{font-size:23px}
   .head>.btn,.head>a.btn{align-self:flex-start}
   .search input{width:100%;font-size:16px;min-height:44px}
-  .g2,.g3,.links,.calc,.focus{grid-template-columns:minmax(0,1fr)}
+  .g2,.g3,.links,.links.l4,.calc,.focus{grid-template-columns:minmax(0,1fr)}
   .grid{gap:12px} .grid>*,.ag>div{min-width:0}
   .srow{flex-direction:column;align-items:stretch!important} .srow>div:last-child{display:grid!important;grid-template-columns:1fr 1fr} .srow .btn{justify-content:center}
   .card{padding:16px}
@@ -425,7 +426,7 @@ tr.cdone td{background:#f6faf8} tr.cdone td a b{color:var(--muted)}
 <button class="aifab hidden" id="aiFab" title="Помощник"><svg class="i" viewBox="0 0 24 24"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg><span>Помощник</span></button>
 <div id="toast"></div>
 
-<script src="rem.js?v=20261225083742"></script>
+<script src="rem.js?v=20261225123452"></script>
 <script>
 'use strict';
 /* =================== Криптография =================== */
@@ -1314,7 +1315,7 @@ bind.kfb = () => {
 
 VIEWS.listing = () => head('Листинг товаров','Стандарты карточек для всех трёх магазинов') +
   `<div class="card"><dl class="rule-t">${S.listing.rules.map(r=>`<dt>${esc(r[0])}</dt><dd>${esc(r[1])}</dd>`).join('')}</dl></div>
-  <div class="sec">Launch Tables — товары магазинов</div><div class="links">${S.stores.map(s=>link(s.name+' Product Launch Sheet', s.launch, 'Таблица запуска товаров')).join('')}</div>
+  <div class="sec">Launch Tables — товары магазинов</div><div class="links${(S.stores.length+(S.launchExtra||[]).length)%3?' l4':''}">${S.stores.map(s=>link(s.name+' Product Launch Sheet', s.launch, 'Таблица запуска товаров')).join('')}${(S.launchExtra||[]).map(x=>link(x[0], x[1], 'Таблица запуска товаров')).join('')}</div>
   <div class="sec">Боты, промпты и настройки</div><div class="links">${S.listing.docs.map(d=>link(...d)).join('')}</div>`;
 
 VIEWS.gmc = () => head('GMC и реклама','Правила Merchant Center и порядок запуска Google Ads') +
