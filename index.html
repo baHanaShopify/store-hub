@@ -426,7 +426,7 @@ tr.cdone td{background:#f6faf8} tr.cdone td a b{color:var(--muted)}
 <button class="aifab hidden" id="aiFab" title="Помощник"><svg class="i" viewBox="0 0 24 24"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg><span>Помощник</span></button>
 <div id="toast"></div>
 
-<script src="rem.js?v=20261225123452"></script>
+<script src="rem.js?v=20261225123654"></script>
 <script>
 'use strict';
 /* =================== Криптография =================== */
@@ -1343,7 +1343,7 @@ VIEWS.comp = () => {
   return head('Конкуренты', `${S.competitors.length} дропшип-магазинов, которые прошли проверку · изучено <b id="cDoneN">${done}</b>`, searchBox('cq','Название или сайт .com', compQ)) +
   `<div style="display:flex;gap:10px;flex-wrap:wrap"><div class="tabs" id="cSrc">${srcs.map(x=>`<button class="${x===compSrc?'on':''}" data-s="${esc(x)}">${esc(x)}</button>`).join('')}</div>
   <div class="tabs" id="cSt">${[['all','Все'],['todo','Не изучены'],['done','Изучены']].map(x=>`<button class="${x[0]===compSt?'on':''}" data-st="${x[0]}">${x[1]}</button>`).join('')}</div></div>
-  <div class="tbl"><table id="cTbl"><thead><tr><th style="width:84px">Изучен</th><th>Магазин</th><th>Ниша</th><th>Трафик</th><th>Рынок</th><th>Подбирали для</th><th>Заметки</th></tr></thead><tbody></tbody></table></div>
+  <div class="card" style="margin:12px 0;padding:12px 16px"><b>Как найти бестселлеры конкурента:</b> допиши к адресу магазина <code>/collections/all?sort_by=best-selling</code> — например, <a href="https://nowakstudio.com/collections/all?sort_by=best-selling" target="_blank" rel="noopener noreferrer">nowakstudio.com/collections/all?sort_by=best-selling</a>. Товары встанут по продажам, сверху — самые продаваемые. У каждого магазина в таблице есть готовая ссылка «Бестселлеры».</div><div class="tbl"><table id="cTbl"><thead><tr><th style="width:84px">Изучен</th><th>Магазин</th><th>Ниша</th><th>Трафик</th><th>Рынок</th><th>Подбирали для</th><th>Заметки</th></tr></thead><tbody></tbody></table></div>
   <div class="sec" style="justify-content:flex-start;gap:14px">Полные таблицы: ${S.competitorSources.map(x=>`<a href="${x[1]}" target="_blank" rel="noopener">${esc(x[0])}</a>`).join(' · ')}</div>`;
 };
 bind.comp = () => {
@@ -1351,7 +1351,7 @@ bind.comp = () => {
   const draw = () => {
     const q = compQ.trim().toLowerCase().replace(/\s+/g,'');
     const rows = S.competitors.filter(c => (compSrc==='Все' || c.src.includes(compSrc)) && (compSt==='all' || (compSt==='done') === !!compDone(c.d)) && (!q || (c.d+name(c.d)+c.note).toLowerCase().replace(/\s+/g,'').includes(q)));
-    $('#cTbl tbody').innerHTML = rows.length ? rows.map(c=>{ const dn=compDone(c.d); return `<tr class="${dn?'cdone':''}"><td><button class="chk ${dn?'d1':''}" data-comp="${esc(c.d)}" title="${dn?'Изучен '+fmtD(parseD(dn.at))+' — нажми, чтобы снять':'Отметить как изученный'}">${dn?'✓':''}</button>${dn?`<div class="small muted" style="margin-top:3px">${fmtD(parseD(dn.at)).slice(0,5)}</div>`:''}</td><td style="white-space:nowrap"><a href="${esc(c.u)}" target="_blank" rel="noopener noreferrer"><b>${esc(c.d)}</b></a>${copyBtn(c.d)}</td><td class="small">${esc(c.niche)}</td><td class="small" style="white-space:nowrap">${esc(c.traffic)}</td><td class="small">${esc(c.market)}</td><td class="small">${esc(c.src)}</td><td class="small">${esc(c.note)}</td></tr>`; }).join('') : `<tr><td colspan="7" class="empty">Ничего не найдено</td></tr>`;
+    $('#cTbl tbody').innerHTML = rows.length ? rows.map(c=>{ const dn=compDone(c.d); return `<tr class="${dn?'cdone':''}"><td><button class="chk ${dn?'d1':''}" data-comp="${esc(c.d)}" title="${dn?'Изучен '+fmtD(parseD(dn.at))+' — нажми, чтобы снять':'Отметить как изученный'}">${dn?'✓':''}</button>${dn?`<div class="small muted" style="margin-top:3px">${fmtD(parseD(dn.at)).slice(0,5)}</div>`:''}</td><td style="white-space:nowrap"><a href="${esc(c.u)}" target="_blank" rel="noopener noreferrer"><b>${esc(c.d)}</b></a>${copyBtn(c.d)}<div><a class="small" href="${esc(c.u.replace(/\/+$/,''))}/collections/all?sort_by=best-selling" target="_blank" rel="noopener noreferrer">Бестселлеры ↗</a></div></td><td class="small">${esc(c.niche)}</td><td class="small" style="white-space:nowrap">${esc(c.traffic)}</td><td class="small">${esc(c.market)}</td><td class="small">${esc(c.src)}</td><td class="small">${esc(c.note)}</td></tr>`; }).join('') : `<tr><td colspan="7" class="empty">Ничего не найдено</td></tr>`;
     $('#cDoneN').textContent = S.competitors.filter(c=>compDone(c.d)).length;
   };
   $('#cq').oninput = e => { compQ = e.target.value; draw(); };
